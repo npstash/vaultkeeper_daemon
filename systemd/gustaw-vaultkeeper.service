@@ -1,0 +1,53 @@
+# vaultkeeper (DESIGN 5.2 and 9.2): root without capabilities. It reads the Docker API, the read-only
+# vault clones and the grants files. install.sh writes the drop-in gustaw-vaultkeeper.service.d/vaults.conf
+# with BindReadOnlyPaths= and LoadCredentialEncrypted= of each vault, and the deploy root <deployer home>/containers.
+[Unit]
+Description=gustaw vaultkeeper: vault credentials for the gustaw services
+Requires=gustaw-vaultkeeper.socket
+After=gustaw-vaultkeeper.socket docker.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/opt/gustaw_vaultkeeper/.venv/bin/python /opt/gustaw_vaultkeeper/src/main.py vaultkeeper --config /etc/gustaw_vaultkeeper/vaultkeeper.yaml
+Restart=on-failure
+RestartSec=5s
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# No capabilities: the files of other users are readable only by their mode.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# File system: read-only. /home is an empty tmpfs; the drop-in binds the vault clones and the deploy root
+# <deployer home>/containers at its own path: the grants files are at the paths of the compose labels.
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+
+# Network: only Unix sockets (the Docker API and the own socket).
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+# Memory: no core dump; mlockall needs a memory lock limit (DESIGN 9.2). mlockall locks the complete stack
+# of each thread (8 MiB): VAULTKEEPER_MEMORY_MAX (1 GiB) fits CONNECTIONS_MAX (64) connections with a margin.
+LimitCORE=0
+LimitMEMLOCK=infinity
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

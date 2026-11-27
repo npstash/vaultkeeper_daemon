@@ -1,0 +1,15 @@
+# The socket of vaultkeeper (DESIGN 9.2). It stays when the daemon restarts.
+[Unit]
+Description=gustaw vaultkeeper socket
+
+[Socket]
+ListenStream=/run/gustaw/vaultkeeper.sock
+SocketUser=root
+SocketGroup=gustaw
+SocketMode=0660
+DirectoryMode=0750
+RemoveOnStop=no
+Accept=no
+
+[Install]
+WantedBy=sockets.target
