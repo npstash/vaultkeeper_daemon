@@ -1,6 +1,6 @@
 # vaultkeeper (DESIGN 5.2 and 9.2): root without capabilities. It reads the Docker API, the read-only
 # vault clones and the grants files. install.sh writes the drop-in gustaw-vaultkeeper.service.d/vaults.conf
-# with BindReadOnlyPaths= and LoadCredentialEncrypted= of each vault, and the deploy root <deployer home>/containers.
+# with BindReadOnlyPaths= of each vault, one LoadCredentialEncrypted= of the recipient, and the deploy root <deployer home>/containers.
 [Unit]
 Description=gustaw vaultkeeper: vault credentials for the gustaw services
 Requires=gustaw-vaultkeeper.socket
