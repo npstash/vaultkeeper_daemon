@@ -4,70 +4,58 @@
 
 - **Quality attribute:** Confidentiality
 - **Source of stimulus:** A compromised service container
-- **Stimulus:** Sends `get` for a (vault, system) pair that its grants do not give
+- **Stimulus:** Sends `secrets.get` for a vault that its grants do not give, or for a system that does not exist
 - **Environment:** Normal operation
-- **Artifact:** vaultkeeper
-- **Response:** vaultkeeper refuses the request and writes an audit line
-- **Response measure:** The response contains no secret. The response for a known system and for an unknown system is the same.
-- **Related ADR:** n/a
-- **Verification (test):** See [STP.md](STP.md), section 5.
-
-## QAS-002 — Combined grant entries
-
-- **Quality attribute:** Security (privilege limit)
-- **Source of stimulus:** A compromised client container
-- **Stimulus:** Sends `run-container` with the image of one grant entry and a mount of another entry
-- **Environment:** Normal operation
-- **Artifact:** hostops, operation dispatcher
-- **Response:** hostops refuses the request and creates no container
-- **Response measure:** 0 containers created for each request that no single entry covers
+- **Artifact:** Daemon, credential handler
+- **Response:** The daemon refuses the request and writes an audit line
+- **Response measure:** The response contains no secret. The responses for a known system, for an unknown system and for a vault that is not configured are the same.
 - **Related ADR:** n/a
 - **Verification (test):** See [STP.md](STP.md), section 5.
 
 ## QAS-003 — Change of own grants
 
 - **Quality attribute:** Integrity
-- **Source of stimulus:** A container with a writable mount of a deploy folder, of a parent of it, or of a grants file
-- **Stimulus:** The client of that deploy folder sends a request
+- **Source of stimulus:** A user other than the owner, or a container with a writable mount, can change a grants folder, a grants file or a vault clone
+- **Stimulus:** The client of that grants folder sends a request
 - **Environment:** Normal operation
-- **Artifact:** Grants loader of both daemons
-- **Response:** The daemon refuses each request of that deploy folder
-- **Response measure:** 0 requests allowed while the writable mount exists
+- **Artifact:** Daemon, grants check of peercred-rpc
+- **Response:** The daemon refuses each request of that grants folder
+- **Response measure:** 0 requests allowed while another user or a container can change the grants
 - **Related ADR:** n/a
 - **Verification (test):** See [STP.md](STP.md), section 5.
 
 ## QAS-004 — Caller that is not a compose container
 
 - **Quality attribute:** Security (authentication)
-- **Source of stimulus:** A host process, a container that hostops created, or a container that runs as root or can get privileges
-- **Stimulus:** Connects to a daemon socket and sends a request
+- **Source of stimulus:** A host process, a container with a label of `refused_labels`, or a container that runs as root or can get privileges
+- **Stimulus:** Connects to the socket of the daemon and sends a request
 - **Environment:** Normal operation
-- **Artifact:** Peer identification of both daemons
+- **Artifact:** Daemon, peer identification of peercred-rpc
 - **Response:** The daemon refuses the request
 - **Response measure:** 0 requests allowed
 - **Related ADR:** n/a
-- **Verification (test):** See [STP.md](STP.md), sections 5 and 6.
+- **Verification (test):** See [STP.md](STP.md), section 6.
 
 ## QAS-005 — Copy of the disk
 
 - **Quality attribute:** Confidentiality at rest
 - **Source of stimulus:** An attacker with a copy of the disk or of a backup
-- **Stimulus:** Tries to decrypt a key passphrase of vaultkeeper on another machine
+- **Stimulus:** Tries to decrypt the key passphrase of the daemon on another machine
 - **Environment:** The copy is outside the target host
-- **Artifact:** `.cred` files, clone keys of vaultkeeper
+- **Artifact:** The `.cred` file, the clone keys of the daemon
 - **Response:** The decryption fails
 - **Response measure:** 0 key passphrases decrypted without the TPM of the target host
 - **Related ADR:** n/a
 - **Verification (test):** See [STP.md](STP.md), section 6.
 
-## QAS-006 — Crash of vaultkeeper
+## QAS-006 — Crash of the daemon
 
 - **Quality attribute:** Confidentiality in memory
-- **Source of stimulus:** A fault in vaultkeeper
-- **Stimulus:** vaultkeeper crashes with a signal that usually writes a core dump
+- **Source of stimulus:** A fault in the daemon
+- **Stimulus:** The daemon crashes with a signal that usually writes a core dump
 - **Environment:** Normal operation
-- **Artifact:** vaultkeeper unit
-- **Response:** No memory content of vaultkeeper goes to disk
+- **Artifact:** Service unit of the daemon
+- **Response:** No memory content of the daemon goes to disk
 - **Response measure:** 0 core dump files and 0 core dumps in the journal
 - **Related ADR:** n/a
 - **Verification (test):** See [STP.md](STP.md), section 6.
@@ -76,11 +64,11 @@
 
 - **Quality attribute:** Modifiability
 - **Source of stimulus:** The deployer
-- **Stimulus:** Updates a vault clone with `git pull`, with a new system
-- **Environment:** vaultkeeper runs
+- **Stimulus:** Updates a vault clone with `git pull`, with a new system and a changed system
+- **Environment:** The daemon runs
 - **Artifact:** Vault reader
-- **Response:** vaultkeeper uses the new `vault.json` without a restart
-- **Response measure:** The next granted `get` after the pull returns the new system
+- **Response:** The daemon uses the new `vault.json` without a restart
+- **Response measure:** The next `secrets.get` after the pull gives the new system and the changed secrets
 - **Related ADR:** n/a
 - **Verification (test):** See [STP.md](STP.md), section 5.
 
@@ -91,9 +79,8 @@
 | ID | Attribute | Measure | ADR | Test |
 | :-: | :-: | :-: | :-: | :-: |
 | QAS-001 | Confidentiality | No secret, same error for unknown and ungranted | n/a | `tests/qas/test_ungranted_credential.py` |
-| QAS-002 | Security (privilege limit) | 0 containers created | n/a | `tests/qas/test_combined_entries.py` |
 | QAS-003 | Integrity | 0 requests allowed | n/a | `tests/qas/test_grants_tamper.py` |
-| QAS-004 | Security (authentication) | 0 requests allowed | n/a | `tests/qas/test_non_compose_caller.py`, M-01 |
+| QAS-004 | Security (authentication) | 0 requests allowed | n/a | M-01 |
 | QAS-005 | Confidentiality at rest | 0 passphrases decrypted | n/a | M-02 |
 | QAS-006 | Confidentiality in memory | 0 core dumps | n/a | M-03 |
 | QAS-007 | Modifiability | New system available without restart | n/a | `tests/qas/test_vault_update.py` |

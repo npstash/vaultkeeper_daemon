@@ -1,40 +1,53 @@
-"""QAS-003: a change of the own grants. A writable mount of the deploy folder refuses each request of both daemons."""
+"""QAS-003: a change of the own grants. A grants folder or file that another user or a container can change, or a
+vault clone that a container can write, refuses each request."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+from peercred_rpc import ContainerMount
 
-from daemons import hostops, vaultkeeper
-from fakes import OTHER_ID, FakeDockerEngine, make_vault, write_grants
+from daemons import GRANTS_FILE, OVERRIDE_FILE, caller_of, running_daemon, write_grants
+from vaults import VAULT, make_vault
+
+GRANTED = "secrets.get:\n  - {vault: vault-example}\n"
+NOT_GRANTED = {"code": -32001, "message": "not granted"}
 
 
-def test_writable_mount_of_the_deploy_folder_refuses_both_daemons(tmp_path: Path,
-                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("target, mode", [("folder", 0o757), (GRANTS_FILE, 0o646), (OVERRIDE_FILE, 0o646),
+                                          ("link", 0)])
+def test_grants_that_another_user_can_change_refuse_each_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                 target: str, mode: int) -> None:
     monkeypatch.chdir(tmp_path)
-    home = tmp_path / "vault-test"
-    make_vault(home, {"API 01": {"token": "t"}})
-    folder = tmp_path / "deploy"
-    write_grants(folder, "vaultkeeper", "get:\n  - {vault: vault-test, system: API 01}\n")
-    write_grants(folder, "hostops", "list-containers: {}\nlist-images: {}\n")
-    engine = FakeDockerEngine()
-    engine.add_caller(str(folder))
-    get = {"op": "get", "vault": "vault-test", "system": "API 01"}
-    with vaultkeeper(tmp_path, home, engine) as keeper:
-        assert keeper.request(get)[0]["ok"] is True                    # before the tamper
-    with hostops(tmp_path, engine) as ops:
-        assert ops.request({"op": "list-images"})[0]["ok"] is True
-
-    for source in (folder, tmp_path, folder / "vaultkeeper-grants.yaml", folder / "hostops-grants.yaml"):
-        engine.add_container(OTHER_ID, "tamper", {}, mounts=[{"Type": "bind", "Source": str(source), "RW": True}])
-        allowed = 0
-        with vaultkeeper(tmp_path, home, engine) as keeper:
-            allowed += sum(keeper.request(get)[0]["ok"] is True for _ in range(3))
-        with hostops(tmp_path, engine) as ops:
-            allowed += sum(ops.request({"op": op})[0]["ok"] is True for op in ("list-images", "list-containers"))
-        if source.name == "hostops-grants.yaml":
-            assert allowed == 3       # only hostops reads this file: vaultkeeper still allows its requests
-        elif source.name == "vaultkeeper-grants.yaml":
-            assert allowed == 2
+    home = make_vault(tmp_path / "vaults" / VAULT)
+    folder = tmp_path / "app"
+    write_grants(folder, GRANTED, "secrets.get: []\n")
+    with running_daemon(tmp_path, {VAULT: home}, caller_of(folder)) as daemon, daemon.client() as client:
+        before = client.get(VAULT, "Example API 01")
+        if target == "folder":
+            folder.chmod(mode)
+        elif target == "link":
+            (folder / GRANTS_FILE).rename(tmp_path / "elsewhere.yaml")
+            (folder / GRANTS_FILE).symlink_to(tmp_path / "elsewhere.yaml")
         else:
-            assert allowed == 0, source
+            (folder / target).chmod(mode)
+        after = [client.get(VAULT, "Example API 01") for _ in range(3)]
+    assert "result" in before
+    assert all(response.get("error") == NOT_GRANTED for response in after)
+
+
+def test_writable_container_mounts_refuse_each_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    home = make_vault(tmp_path / "vaults" / VAULT)
+    folder = tmp_path / "app"
+    write_grants(folder, GRANTED, "secrets.get: []\n")
+    sources = [folder, tmp_path, folder / GRANTS_FILE, folder / OVERRIDE_FILE, home, tmp_path / "vaults"]
+    allowed = 0
+    for source in sources:
+        mounts = [ContainerMount("d" * 64, str(source), writable=True)]
+        with running_daemon(tmp_path, {VAULT: home}, caller_of(folder), mounts=mounts) as daemon, \
+                daemon.client() as client:
+            responses = [client.get(VAULT, "Example API 01") for _ in range(3)]
+        assert all(response.get("error") == NOT_GRANTED for response in responses), source
+        allowed += sum("result" in response for response in responses)
+    assert allowed == 0

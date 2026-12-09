@@ -1,92 +1,119 @@
-"""Running daemons for the component tests and the QAS tests: a socket server on a Unix socket in tmp_path.
-
-A Unix socket path has at most 107 bytes. Thus the socket has a relative path, and the test runs in tmp_path.
-"""
+"""A running daemon for the tests: the real server of peercred-rpc with a test caller, and a client of the protocol."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import socket
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from fakes import AuditLines, CountingFactory, FakeDockerEngine, FakeJobs, FakePeerSource, credstore_fake
-from gustaw_vaultkeeper.docker_state import DockerState
-from gustaw_vaultkeeper.grants import HOSTOPS_SCHEMA, VAULTKEEPER_SCHEMA, GrantsLoader
-from gustaw_vaultkeeper.hostops.container_runner import ContainerRunner
-from gustaw_vaultkeeper.hostops.dispatcher import OperationDispatcher
-from gustaw_vaultkeeper.hostops.host_jobs import HostJobRunner
-from gustaw_vaultkeeper.hostops.image_exporter import ImageExporter
-from gustaw_vaultkeeper.hostops.run_request import SourceCheck
-from gustaw_vaultkeeper.peer import PeerIdentification
-from gustaw_vaultkeeper.protocol import JsonObject
-from gustaw_vaultkeeper.server import RequestHandler, SocketServer, bound_listener
-from gustaw_vaultkeeper.vaultkeeper.credential_handler import CredentialHandler
-from gustaw_vaultkeeper.vaultkeeper.vault_reader import VaultReader
+from collections.abc import Sequence
+
+from peercred_rpc import Caller, ContainerMount, GrantsLocation, RpcServer, ServerBuilder
+
+from fakes import MemoryAudit
+from vaultkeeper_daemon.config import Activation, DaemonConfig, SocketConfig, VaultConfig
+from vaultkeeper_daemon.daemon import config_reader, daemon_methods, server_config
+from vaults import RECIPIENT
+
+SOCKET = "vaultkeeper.sock"     # relative to the working folder: a socket path has at most 107 bytes
+GRANTS_FILE = "maya-auth-vaultkeeper-daemon-grants.yaml"
+OVERRIDE_FILE = "maya-auth-vaultkeeper-daemon-grants.override.yaml"
 
 
-class Daemon:
-    def __init__(self, path: str, engine: FakeDockerEngine, peer: FakePeerSource, handler: RequestHandler,
-                 audit: AuditLines) -> None:
-        self.path = path
-        self.engine = engine
-        self.peer = peer
-        self.audit = audit
-        state = DockerState(engine)
-        self.server = SocketServer(bound_listener(path), PeerIdentification(peer, engine, state).identify, handler,
-                                   audit.log)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+def write_grants(folder: Path, base: str | None, override: str | None = None) -> None:
+    """Write the grants files of a deploy folder: owner only can write them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o755)
+    for name, text in ((GRANTS_FILE, base), (OVERRIDE_FILE, override)):
+        if text is not None:
+            (folder / name).write_text(text, encoding="utf-8")
+            (folder / name).chmod(0o644)
 
-    def connect(self) -> socket.socket:
-        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        client.settimeout(10)
-        client.connect(self.path)
-        return client
 
-    def request(self, message: Mapping[str, object]) -> list[JsonObject]:
-        """Send one request line. Give each response line until the daemon closes or sends the last line."""
-        with self.connect() as client, client.makefile("rb") as lines:
-            client.sendall(json.dumps(message).encode() + b"\n")
-            responses: list[JsonObject] = []
-            for line in lines:
-                responses.append(json.loads(line))
-                if "ok" in responses[-1]:
-                    break
-            return responses
+def caller_of(folder: Path) -> Caller:
+    """A caller container with the deploy folder `folder`."""
+    return Caller("c" * 64, "sha256:" + "1" * 64, str(folder), "app", folder.name, os.getuid(), os.getgid())
 
-    def stop(self) -> None:
-        self.server.shutdown()
-        self.thread.join(5)
-        os.unlink(self.path)
+
+class Client:
+    """One connection to the daemon. Each request waits for its response."""
+
+    def __init__(self, path: str) -> None:
+        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._socket.settimeout(10)
+        self._socket.connect(path)
+        self._reader = self._socket.makefile("rb")
+        self._id = 0
+
+    def send_line(self, line: str) -> dict[str, object]:
+        self._socket.sendall(line.encode() + b"\n")
+        response: dict[str, object] = json.loads(self._reader.readline())
+        return response
+
+    def call(self, method: str, params: dict[str, object]) -> dict[str, object]:
+        self._id += 1
+        return self.send_line(json.dumps({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params}))
+
+    def get(self, vault: str, entry: str) -> dict[str, object]:
+        return self.call("secrets.get", {"vault": vault, "entry": entry})
+
+    def close(self) -> None:
+        self._reader.close()
+        self._socket.close()
+
+
+@dataclasses.dataclass
+class RunningDaemon:
+    server: RpcServer
+    audit: MemoryAudit
+    config: DaemonConfig
+
+    @contextmanager
+    def client(self) -> Iterator[Client]:
+        client = Client(SOCKET)
+        try:
+            yield client
+        finally:
+            client.close()
+
+
+def daemon_config(root: Path, vaults: dict[str, Path], recipient: str = RECIPIENT) -> DaemonConfig:
+    """A configuration with the deploy root `root` and a socket that the daemon binds."""
+    return DaemonConfig(recipient=recipient, socket=SocketConfig(SOCKET, "example-services", Activation.BIND),
+                        grants=GrantsLocation(str(root)),
+                        vaults=tuple(VaultConfig(name, home) for name, home in vaults.items()))
+
+
+def audit_records(daemon: RunningDaemon) -> list[dict[str, object]]:
+    """The JSON objects of the audit lines of the daemon."""
+    records: list[dict[str, object]] = []
+    for line in daemon.audit.lines:
+        assert line.startswith("AUDIT ")
+        record = json.loads(line.removeprefix("AUDIT "))
+        assert isinstance(record, dict)
+        records.append(record)
+    return records
 
 
 @contextmanager
-def vaultkeeper(tmp_path: Path, vault_home: Path, engine: FakeDockerEngine,
-                peer: FakePeerSource | None = None) -> Iterator[Daemon]:
-    os.chdir(tmp_path)
-    reader = VaultReader({"vault-test": vault_home}, "vaultkeeper-host", CountingFactory(credstore_fake()))
-    audit = AuditLines("vaultkeeper")
-    handler = CredentialHandler(GrantsLoader("vaultkeeper", VAULTKEEPER_SCHEMA, DockerState(engine)), reader, audit.log)
-    daemon = Daemon("vaultkeeper.sock", engine, peer or FakePeerSource(), handler, audit)
+def running_daemon(root: Path, vaults: dict[str, Path], caller: Caller | None, recipient: str = RECIPIENT,
+                   mounts: Sequence[ContainerMount] = ()) -> Iterator[RunningDaemon]:
+    """The daemon of `daemon_config` with the test caller `caller`. The working folder must be `root`."""
+    config = daemon_config(root, vaults, recipient)
+    audit = MemoryAudit()
+    Path(SOCKET).unlink(missing_ok=True)
+    server = (ServerBuilder(server_config(config, audit))
+              .methods(daemon_methods(config, config_reader(config)))
+              .with_test_caller(caller, mounts=mounts)
+              .build())
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
     try:
-        yield daemon
+        yield RunningDaemon(server, audit, config)
     finally:
-        daemon.stop()
-
-
-@contextmanager
-def hostops(tmp_path: Path, engine: FakeDockerEngine, peer: FakePeerSource | None = None) -> Iterator[Daemon]:
-    os.chdir(tmp_path)
-    state = DockerState(engine)
-    audit = AuditLines("hostops")
-    dispatcher = OperationDispatcher(GrantsLoader("hostops", HOSTOPS_SCHEMA, state), engine, state,
-                                     ContainerRunner(engine, ImageExporter(engine, tmp_path / "exports")),
-                                     HostJobRunner(FakeJobs()), audit.log, sources=SourceCheck(False))
-    daemon = Daemon("hostops.sock", engine, peer or FakePeerSource(), dispatcher, audit)
-    try:
-        yield daemon
-    finally:
-        daemon.stop()
+        server.shutdown()
+        thread.join(timeout=10)

@@ -1,28 +1,24 @@
-"""QAS-007: a vault update. vaultkeeper uses the new vault.json without a restart."""
+"""QAS-007: a vault update. The daemon uses the new vault files without a restart."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
 
-from daemons import vaultkeeper
-from fakes import FakeDockerEngine, make_vault, touch_vault, write_grants
+from daemons import caller_of, running_daemon, write_grants
+from vaults import SYSTEMS, VAULT, make_vault, update_vault
 
 
 def test_new_system_after_a_pull_without_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    home = tmp_path / "vault-test"
-    store = make_vault(home, {"API 01": {"token": "t"}})
-    folder = tmp_path / "deploy"
-    write_grants(folder, "vaultkeeper", "get:\n  - {vault: vault-test, system: API 01}\n"
-                                        "  - {vault: vault-test, system: New 01}\n")
-    engine = FakeDockerEngine()
-    engine.add_caller(str(folder))
-    new = {"op": "get", "vault": "vault-test", "system": "New 01"}
-    with vaultkeeper(tmp_path, home, engine) as daemon:
-        assert daemon.request(new) == [{"ok": False, "error": "not-granted"}]
-        store.set_system("New 01", secrets={"token": "new"})      # the deployer pulls the vault clone
-        touch_vault(home)
-        response = daemon.request(new)
-    result = response[0]["result"]
-    assert response[0]["ok"] is True and isinstance(result, dict) and result["secrets"] == {"token": "new"}
+    home = make_vault(tmp_path / "vaults" / VAULT)
+    write_grants(tmp_path / "app", "secrets.get:\n  - {vault: vault-example}\n")
+    with running_daemon(tmp_path, {VAULT: home}, caller_of(tmp_path / "app")) as daemon, daemon.client() as client:
+        before = client.get(VAULT, "Example New 01")
+        update_vault(home, {**SYSTEMS, "Example New 01": {"token": "example-new"},   # the deployer pulls the clone
+                            "Example API 01": {"token": "example-token-2", "user": "example-user"}})
+        new = client.get(VAULT, "Example New 01")
+        changed = client.get(VAULT, "Example API 01")
+    assert before["error"] == {"code": -32001, "message": "not granted"}
+    assert new["result"] == {"secrets": {"token": "example-new"}}
+    assert changed["result"] == {"secrets": {"token": "example-token-2", "user": "example-user"}}

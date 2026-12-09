@@ -1,0 +1,53 @@
+# The credential daemon: root without capabilities. It reads the Docker API, the read-only vault clones and the
+# grants files. The host drop-in maya-auth-vaultkeeper-daemon.service.d/host.conf gives BindReadOnlyPaths= of each
+# vault clone, one LoadCredentialEncrypted= of the recipient, and BindReadOnlyPaths= of the deploy root.
+[Unit]
+Description=Credential daemon of maya-auth: vault secrets for service containers
+Requires=maya-auth-vaultkeeper-daemon.socket
+After=maya-auth-vaultkeeper-daemon.socket docker.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/opt/maya-auth-vaultkeeper-daemon/.venv/bin/python /opt/maya-auth-vaultkeeper-daemon/src/main.py serve --config /etc/maya-auth-vaultkeeper-daemon/config.yaml
+Restart=on-failure
+RestartSec=5s
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# No capabilities: the files of other users are readable only by their mode.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# File system: read-only. /home is an empty tmpfs. The host drop-in binds the vault clones, and the deploy root
+# at its own path: the grants folders are at the paths of the compose labels.
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+
+# Network: only Unix sockets (the Docker API and the own socket).
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+# Memory: no core dump, no swap. mlockall needs a memory lock limit. mlockall locks the complete stack of each
+# thread (8 MiB): DAEMON_MEMORY_MAX (1 GiB) fits 64 connections with a margin.
+LimitCORE=0
+LimitMEMLOCK=infinity
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target
