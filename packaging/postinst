@@ -1,0 +1,59 @@
+#!/bin/sh
+# postinst of maya-auth-vaultkeeper-daemon: make the virtual environment, install the pinned requirements,
+# then apply the configuration if it exists. The daemon never starts without a configuration.
+set -e
+package=maya-auth-vaultkeeper-daemon
+opt=/opt/$package
+venv=$opt/.venv
+config=/etc/$package/config.yaml
+umask 022
+
+# The Python version X.Y of the system and of the virtual environment.
+system_version() {
+    python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])'
+}
+venv_version() {
+    sed -n 's/^version *= *\([0-9]*\.[0-9]*\).*/\1/p' "$venv/pyvenv.cfg" 2>/dev/null | head -n 1
+}
+
+# systemd runs only if this folder exists, e.g. not in a container or a chroot.
+systemd_runs() {
+    [ -d /run/systemd/system ]
+}
+
+case "$1" in
+configure)
+    if [ ! -x "$venv/bin/python" ] || [ "$(venv_version)" != "$(system_version)" ]; then
+        rm -rf "$venv"
+        python3 -m venv "$venv"
+    fi
+    if ! "$venv/bin/python" -m pip install --no-input --disable-pip-version-check \
+            -r "$opt/requirements.txt"; then
+        echo "$package: error: pip cannot install $opt/requirements.txt into $venv." >&2
+        echo "$package: check the network access to github.com and pypi.org, then run: sudo dpkg --configure -a" >&2
+        exit 1
+    fi
+
+    if systemd_runs; then
+        systemctl daemon-reload
+    fi
+    if [ ! -f "$config" ]; then
+        echo "$package: no configuration. The units stay disabled. Do these steps:"
+        echo "  1. Write $config. The example is /usr/share/doc/$package/config.example.yaml."
+        echo "  2. Run: sudo $package configure"
+    elif ! systemd_runs; then
+        echo "$package: systemd does not run. When it runs, run: sudo $package configure"
+    elif ! "$package" configure; then
+        # A failed configure does not stop the installation: the files of the package are complete.
+        echo "$package: warning: configure failed. Correct the error, then run: sudo $package configure" >&2
+    fi
+    ;;
+abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+*)
+    echo "postinst called with an unknown argument '$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

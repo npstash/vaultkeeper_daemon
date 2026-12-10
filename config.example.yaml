@@ -1,5 +1,5 @@
 # Example configuration of the credential daemon. Replace each value with a value of the host.
-# The package installs the file as /etc/maya-auth-vaultkeeper-daemon/config.yaml.
+# Copy the file to /etc/maya-auth-vaultkeeper-daemon/config.yaml. The package does not install it.
 recipient: vaultkeeper-example                 # the clone key name of the daemon in each vault
 socket:
   path: /run/example-services/vaultkeeper.sock # the socket; its folder gets the group too

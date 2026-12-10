@@ -10,3 +10,6 @@ __pycache__/
 
 # Atomic-write leftovers
 *.tmp
+
+# Built packages of packaging/build-deb.sh
+dist/

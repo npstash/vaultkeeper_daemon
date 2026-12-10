@@ -167,7 +167,7 @@ sequenceDiagram
 ### 7.2 Admin command and enrolment
 
 The deployer writes the configuration to `/etc/maya-auth-vaultkeeper-daemon/config.yaml`. The package runs
-`configure` at the install only if the file exists.
+`configure` at the install only if the file exists and systemd runs. See section 9.5.
 
 `configure` does these steps:
 
@@ -249,10 +249,12 @@ The schemas are in `secrets.openrpc.json` of maya-auth:
 
 | Path | Owner, mode | Content |
 | --- | --- | --- |
-| `/opt/maya-auth-vaultkeeper-daemon/` | root, not writable by others | The code and its virtual environment with maya-auth and peercred-rpc |
-| `/etc/maya-auth-vaultkeeper-daemon/config.yaml` | root, `0644` | The configuration. `add-vault` and `remove-vault` write it again |
-| `/usr/bin/maya-auth-vaultkeeper-daemon` | root | The admin command. It starts `src/main.py admin` |
-| `/etc/systemd/system/maya-auth-vaultkeeper-daemon.service`, `.socket` | root | The units |
+| `/opt/maya-auth-vaultkeeper-daemon/src/`, `requirements.txt` | root, `0755` and `0644` | The code and the pinned Python dependencies. The package installs them |
+| `/opt/maya-auth-vaultkeeper-daemon/.venv/` | root, not writable by others | The virtual environment with maya-auth and peercred-rpc. The postinst makes it |
+| `/etc/maya-auth-vaultkeeper-daemon/config.yaml` | root, `0644` | The configuration. The deployer writes it. `add-vault` and `remove-vault` write it again |
+| `/usr/bin/maya-auth-vaultkeeper-daemon` | root, `0755` | The admin command. It starts `src/main.py admin` with the Python of the virtual environment |
+| `/usr/lib/systemd/system/maya-auth-vaultkeeper-daemon.service`, `.socket` | root, `0644` | The units. The package installs them |
+| `/usr/share/doc/maya-auth-vaultkeeper-daemon/config.example.yaml` | root, `0644` | The example of the configuration |
 | `/etc/systemd/system/maya-auth-vaultkeeper-daemon.service.d/host.conf` | root | The vault mounts, the key passphrase and the deploy root |
 | `/etc/systemd/system/maya-auth-vaultkeeper-daemon.socket.d/host.conf` | root | The socket path and its group |
 | `/etc/tmpfiles.d/maya-auth-vaultkeeper-daemon.conf` | root | The socket folder: root, the group of the clients, mode `0750` |
@@ -340,7 +342,7 @@ Other behaviour of the unit:
 | maya-auth (library `maya_auth`) | Daemon | Vault access with the `systemd-creds` provider |
 | maya-auth (command `auth`) | Admin command | Enrolment |
 | `systemctl`, `systemd-tmpfiles` | Admin command | Units and socket folder |
-| `systemd-creds`, TPM2 library (`libtss2-rc`) | Daemon | Decryption of the key passphrase |
+| `systemd-creds`, TPM2 library (`libtss2-rc0t64`) | Daemon | Decryption of the key passphrase |
 | Docker Engine API | Daemon | Peer identification and grants check, through peercred-rpc |
 | PyYAML (`safe_load` only) | Daemon | Configuration |
 
@@ -352,7 +354,40 @@ Other behaviour of the unit:
 | Unit and component tests | `tests/` |
 | Integration tests | `tests/test_secrets_e2e.py`, `tests/test_vault_reader.py` |
 | QAS tests | `tests/qas/` |
+| Install test of the package | `.github/workflows/release.yml`, job `install-test` |
 | Manual tests | [STP.md](STP.md), section 6 |
+
+### 9.5 Package
+
+The apt package `maya-auth-vaultkeeper-daemon` installs the daemon. `packaging/build-deb.sh` builds it with
+`dpkg-deb --root-owner-group` without root. The files are in section 8.4.
+
+| Field | Value |
+| --- | --- |
+| Version | `packaging/VERSION` |
+| Architecture | `all` |
+| Depends | `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-auth (>= 1.0.0)`, `systemd` |
+| Recommends | `libtss2-rc0t64` |
+
+The maintainer scripts:
+
+| Script and argument | Steps |
+| --- | --- |
+| `postinst configure` | 1. Make `/opt/maya-auth-vaultkeeper-daemon/.venv` with `python3 -m venv`. Make it again if its Python version X.Y is not the version of `python3`. 2. Install `requirements.txt` with pip. If pip fails, stop with an error. 3. If systemd runs, reload it. 4. If the configuration exists and systemd runs, run `configure`. If `configure` fails, show a warning; the installation continues. 5. Without a configuration, keep the units disabled and show the next steps. |
+| `prerm remove` | Stop the units if systemd runs. Disable the units. |
+| `postrm remove` | Delete the virtual environment. Reload systemd if it runs. |
+| `postrm purge` | Also delete the two drop-ins `host.conf` and the tmpfiles entry. Keep the configuration, the `.cred` file and the vault clones. |
+
+- systemd runs if `/run/systemd/system` exists. In a container or a chroot it does not run: then no script changes
+  a unit, and no script fails because of it.
+- The admin command starts Python with `-B`: it writes no bytecode cache into `/opt`.
+- The requirements pin the wheels of maya-auth and peercred-rpc by the URL of their GitHub release, and the other
+  packages by version. The releases are immutable.
+
+The release: a tag `maya-auth-vaultkeeper-daemon-vX.Y.Z` starts `.github/workflows/release.yml`. The workflow runs
+the tests on Python 3.12 and 3.14, checks the tag against `packaging/VERSION` and builds the package. It installs
+the package in Ubuntu 24.04 and 26.04 containers and runs the smoke commands. Then it creates the GitHub release
+with the package and `SHA256SUMS`.
 
 ## 10. Architecture decisions
 

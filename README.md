@@ -19,17 +19,58 @@ The design is in [sdd/DESIGN.md](sdd/DESIGN.md). The test plan is in [sdd/STP.md
 | `src/vaultkeeper_daemon/` | The code of the daemon. |
 | `systemd/` | The service unit and the socket unit of the apt package `maya-auth-vaultkeeper-daemon`. |
 | `config.example.yaml` | An example of the configuration file. |
+| `packaging/` | The apt package: `VERSION`, `control.in`, the maintainer scripts and `build-deb.sh`. |
+| `.github/workflows/release.yml` | The release of the apt package. |
 | `run.sh` | The runtime in `.venv/` and the tests: `./run.sh test`. |
 
 ## Target host
 
-Ubuntu with systemd, Docker Engine and a TPM 2.0. The host needs these packages:
+Ubuntu 24.04 or 26.04 with systemd, Docker Engine and a TPM 2.0. The apt package installs these packages:
 
-| Package | Use |
+| Package | Relation | Use |
+| --- | --- | --- |
+| `python3` (3.12 to 3.14), `python3-venv` | Depends | The virtual environment of the daemon. |
+| `maya-auth` (1.0.0 or later) | Depends | The command `auth`. The enrolment uses it. |
+| `systemd` | Depends | The units, `systemd-tmpfiles` and `systemd-creds`. |
+| `libtss2-rc0t64` | Recommends | `systemd-creds` uses the TPM with it. Without it, `systemd-analyze has-tpm2` gives `partial`. |
+
+## Installation
+
+1. Add the apt source and install the package:
+
+   ```bash
+   echo "deb [trusted=yes] https://npstash.github.io/apt stable main" | sudo tee /etc/apt/sources.list.d/npstash.list
+   sudo apt update
+   sudo apt install maya-auth-vaultkeeper-daemon
+   ```
+
+2. Write the configuration `/etc/maya-auth-vaultkeeper-daemon/config.yaml`. Start from
+   `/usr/share/doc/maya-auth-vaultkeeper-daemon/config.example.yaml`. See [Configuration](#configuration).
+3. Apply the configuration: `sudo maya-auth-vaultkeeper-daemon configure`. Then do the steps of
+   [Enrolment](#enrolment).
+4. Add each other vault: `sudo maya-auth-vaultkeeper-daemon add-vault vault-example /srv/example/vaults/vault-example`.
+
+The package installs these files:
+
+| Path | Content |
 | --- | --- |
-| `maya-auth` | The command `auth`. The enrolment uses it. |
-| `libtss2-rc` | `systemd-creds` uses the TPM with it. Without it, `systemd-analyze has-tpm2` gives `partial`. |
-| `python3-venv` | The virtual environment of the daemon. |
+| `/opt/maya-auth-vaultkeeper-daemon/src/` | The code. |
+| `/opt/maya-auth-vaultkeeper-daemon/requirements.txt` | The pinned Python dependencies. |
+| `/usr/lib/systemd/system/maya-auth-vaultkeeper-daemon.service`, `.socket` | The units. |
+| `/usr/bin/maya-auth-vaultkeeper-daemon` | The admin command. |
+| `/usr/share/doc/maya-auth-vaultkeeper-daemon/config.example.yaml` | The example of the configuration. |
+
+The maintainer scripts do these steps:
+
+- Install and upgrade: make the virtual environment `/opt/maya-auth-vaultkeeper-daemon/.venv`, and install
+  `requirements.txt` into it with pip. pip needs access to github.com and pypi.org. Then reload systemd. If the
+  configuration exists, run `configure`. Else the units stay disabled, and the package shows the next steps.
+- The package makes the virtual environment again when the Python version of `python3` changes.
+- The package never starts the daemon without a configuration. Without a running systemd, e.g. in a container, the
+  package changes no unit.
+- Remove: stop and disable the units, then delete the virtual environment.
+- Purge: also delete the drop-ins and the tmpfiles entry. The configuration, the systemd credential and the vault
+  clones stay.
 
 ## Configuration
 
@@ -201,8 +242,17 @@ AUDIT {"time":"<UTC date-time>","vault":"<vault name>","function":"secrets.get",
 ./run.sh test        # makes .venv/, installs the dependencies, runs pytest, mypy in strict mode and the Any lint
 ```
 
-- `run.sh` installs maya-auth and peercred-rpc from the folders `../maya-auth` and `../peercred-rpc`. It copies each
-  one into `.local_assets/libraries/` first. If a folder is missing and the library is not in `.venv/`, `run.sh`
-  stops.
+- `run.sh` installs `requirements.txt`: maya-auth and peercred-rpc from the wheels of their GitHub releases.
 - The tests make temporary vaults in `.local_assets/` with `maya_auth.testing`. They run the server of peercred-rpc
   with a test caller and test container mounts. They need no Docker, no TPM and no root.
+
+## Release
+
+```bash
+packaging/build-deb.sh [OUT_DIR]     # builds maya-auth-vaultkeeper-daemon_<VERSION>_all.deb; default OUT_DIR: dist/
+```
+
+1. Set the new version in `packaging/VERSION`. Commit it.
+2. Push the tag `maya-auth-vaultkeeper-daemon-v<VERSION>`.
+3. The workflow [release.yml](.github/workflows/release.yml) tests, builds and installs the package. Then it creates
+   the GitHub release. See section 9.5 of [sdd/DESIGN.md](sdd/DESIGN.md).

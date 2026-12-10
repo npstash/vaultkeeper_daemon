@@ -1,0 +1,23 @@
+#!/bin/sh
+# prerm of maya-auth-vaultkeeper-daemon: at a removal, stop and disable the units.
+# An upgrade keeps the units: the postinst runs configure, and configure restarts them.
+set -e
+package=maya-auth-vaultkeeper-daemon
+
+case "$1" in
+remove)
+    if [ -d /run/systemd/system ]; then
+        systemctl stop "$package.service" "$package.socket" || true
+    fi
+    # disable also works when systemd does not run: it removes the links of the units.
+    systemctl --no-reload disable "$package.service" "$package.socket" >/dev/null 2>&1 || true
+    ;;
+upgrade|deconfigure|failed-upgrade)
+    ;;
+*)
+    echo "prerm called with an unknown argument '$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,116 @@
+name: Release
+
+# A tag maya-auth-vaultkeeper-daemon-vX.Y.Z releases the apt package with the version X.Y.Z of packaging/VERSION.
+# The releases are immutable: the release is created only after the install test passed.
+
+on:
+  push:
+    tags: ['maya-auth-vaultkeeper-daemon-v*']
+
+permissions:
+  contents: write
+
+env:
+  PACKAGE: maya-auth-vaultkeeper-daemon
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    name: tests (Python ${{ matrix.python }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: run.sh test
+        run: bash run.sh test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag gives the version of packaging/VERSION
+        run: |
+          expected="$PACKAGE-v$(tr -d '[:space:]' < packaging/VERSION)"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not $expected (packaging/VERSION)."
+            exit 1
+          fi
+      - name: Build the package
+        run: |
+          bash packaging/build-deb.sh dist
+          (cd dist && sha256sum -- *.deb > SHA256SUMS)
+          cat dist/SHA256SUMS
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  install-test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'ubuntu:26.04']
+    name: install test (${{ matrix.image }})
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      # The package needs the command auth of the apt package maya-auth: the .deb of its latest release.
+      - name: Download the maya-auth package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY_OWNER/maya-auth" --pattern 'maya-auth_*_all.deb' --dir deps
+      # systemd does not run in the container: the postinst must detect it and must not fail.
+      - name: Install the package and run the smoke commands
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -e PACKAGE -v "$PWD:/work:ro" -w /work "$IMAGE" \
+            bash -euo pipefail -c '
+              apt-get update
+              apt-get install -y --install-recommends ./deps/maya-auth_*_all.deb
+              apt-get install -y --install-recommends "./dist/${PACKAGE}_"*_all.deb
+              "$PACKAGE" --help
+              set +e
+              output=$("$PACKAGE" status 2>&1)
+              code=$?
+              set -e
+              echo "$output"
+              # Without a configuration, status gives an error line and the exit code 1, not a traceback.
+              [ "$code" -eq 1 ]
+              grep -q "^error: the configuration /etc/$PACKAGE/config.yaml cannot be read" <<<"$output"
+              if grep -q Traceback <<<"$output"; then exit 1; fi
+              "/opt/$PACKAGE/.venv/bin/python" -c "import maya_auth, peercred_rpc, yaml, docker"
+              dpkg-query -W -f="\${Status}\n" libtss2-rc0t64 | grep -qx "install ok installed"
+              [ ! -e "/opt/$PACKAGE/src/__pycache__" ]
+              apt-get purge -y "$PACKAGE"
+              [ ! -e "/opt/$PACKAGE" ]
+            '
+
+  release:
+    needs: install-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.deb dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "The apt package $PACKAGE, version ${GITHUB_REF_NAME#"$PACKAGE"-v}. Check it with SHA256SUMS."

@@ -1,0 +1,47 @@
+#!/bin/sh
+# postrm of maya-auth-vaultkeeper-daemon. remove: delete the virtual environment.
+# purge: also delete the drop-ins and the tmpfiles entry of the admin command.
+# purge keeps the configuration in /etc/maya-auth-vaultkeeper-daemon/, the systemd credential and the vault clones.
+set -e
+package=maya-auth-vaultkeeper-daemon
+opt=/opt/$package
+
+delete_runtime() {
+    rm -rf "$opt/.venv"
+    if [ -d "$opt/src" ]; then
+        find "$opt/src" -depth -type d -name __pycache__ -exec rm -rf {} +
+    fi
+    for folder in "$opt/src/vaultkeeper_daemon" "$opt/src" "$opt"; do
+        rmdir "$folder" 2>/dev/null || true
+    done
+}
+
+reload_systemd() {
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+}
+
+case "$1" in
+remove)
+    delete_runtime
+    reload_systemd
+    ;;
+purge)
+    delete_runtime
+    for unit in "$package.service" "$package.socket"; do
+        rm -f "/etc/systemd/system/$unit.d/host.conf"
+        rmdir "/etc/systemd/system/$unit.d" 2>/dev/null || true
+    done
+    rm -f "/etc/tmpfiles.d/$package.conf"
+    reload_systemd
+    ;;
+upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+    ;;
+*)
+    echo "postrm called with an unknown argument '$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0
