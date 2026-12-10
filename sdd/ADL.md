@@ -70,3 +70,4 @@ The log of the decisions that change the design. Write one line for each decisio
 - 20261209-11 Nestor 16e313266901 The package installs the admin command maya-auth-vaultkeeper-daemon with the verbs configure, add-vault, remove-vault and status; configure checks the configuration, writes the drop-ins and the tmpfiles entry, enrols the daemon with auth enrol in each vault without a key of it, reloads systemd, and enables and restarts the socket and the service
 - 20261209-12 Nestor 16e313266901 The apt postinst runs configure only when the configuration file exists
 - 20261209-13 Nestor 16e313266901 The project has no install.sh; the daemon creates no users, groups or sudoers files: the host deployment does this
+- 20261210-01 Nestor 6531b0548e82 The audit line has a seventh field reason after result: empty when allowed, else the refusal or failure detail of peercred-rpc or of the daemon, without a system name, a secret name or a secret value

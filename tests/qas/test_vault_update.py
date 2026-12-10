@@ -15,10 +15,10 @@ def test_new_system_after_a_pull_without_restart(tmp_path: Path, monkeypatch: py
     write_grants(tmp_path / "app", "secrets.get:\n  - {vault: vault-example}\n")
     with running_daemon(tmp_path, {VAULT: home}, caller_of(tmp_path / "app")) as daemon, daemon.client() as client:
         before = client.get(VAULT, "Example New 01")
-        update_vault(home, {**SYSTEMS, "Example New 01": {"token": "example-new"},   # the deployer pulls the clone
-                            "Example API 01": {"token": "example-token-2", "user": "example-user"}})
+        update_vault(home, {**SYSTEMS, "Example New 01": {"api-token-name": "example-new"},   # the deployer pulls the clone
+                            "Example API 01": {"api-token-name": "example-token-2", "api-user-name": "example-user"}})
         new = client.get(VAULT, "Example New 01")
         changed = client.get(VAULT, "Example API 01")
     assert before["error"] == {"code": -32001, "message": "not granted"}
-    assert new["result"] == {"secrets": {"token": "example-new"}}
-    assert changed["result"] == {"secrets": {"token": "example-token-2", "user": "example-user"}}
+    assert new["result"] == {"secrets": {"api-token-name": "example-new"}}
+    assert changed["result"] == {"secrets": {"api-token-name": "example-token-2", "api-user-name": "example-user"}}

@@ -17,7 +17,7 @@ from peercred_rpc import Caller, ContainerMount, GrantsLocation, RpcServer, Serv
 from fakes import MemoryAudit
 from vaultkeeper_daemon.config import Activation, DaemonConfig, SocketConfig, VaultConfig
 from vaultkeeper_daemon.daemon import config_reader, daemon_methods, server_config
-from vaults import RECIPIENT
+from vaults import RECIPIENT, SYSTEMS
 
 SOCKET = "vaultkeeper.sock"     # relative to the working folder: a socket path has at most 107 bytes
 GRANTS_FILE = "maya-auth-vaultkeeper-daemon-grants.yaml"
@@ -117,3 +117,19 @@ def running_daemon(root: Path, vaults: dict[str, Path], caller: Caller | None, r
     finally:
         server.shutdown()
         thread.join(timeout=10)
+    assert_no_names(audit.lines)
+
+
+def assert_no_names(lines: list[str]) -> None:
+    """No audit line holds a system name, a secret name or a secret value of the test vaults.
+
+    Each system name of the tests starts with "Example ". The secret names and values are those of SYSTEMS.
+    """
+    words = {"Example "} | {key for secrets in SYSTEMS.values() for key in secrets} | \
+        {value for secrets in SYSTEMS.values() for value in secrets.values()}
+    for line in lines:
+        record = json.loads(line.removeprefix("AUDIT "))
+        assert isinstance(record, dict)
+        assert list(record) == ["time", "vault", "function", "entry_id", "caller", "result", "reason"], line
+        found = [word for word in words if word in line]
+        assert not found, line

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from peercred_rpc import ContainerMount
 
-from daemons import audit_records, caller_of, running_daemon, write_grants
+from daemons import assert_no_names, audit_records, caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault
 
 GRANTED = "secrets.get:\n  - {vault: vault-example}\n"
@@ -37,9 +37,9 @@ def test_granted_vault_gives_the_secrets(root: Path) -> None:
     assert first == {"jsonrpc": "2.0", "id": 1, "result": {"secrets": SYSTEMS["Example API 01"]}}
     assert second["result"] == {"secrets": SYSTEMS["Example DB 01"]}
     records = audit_records(daemon)
-    assert [list(record) for record in records] == [["time", "vault", "function", "entry_id", "caller", "result"]] * 2
-    assert [(r["vault"], r["function"], r["caller"], r["result"]) for r in records] == \
-        [(VAULT, "secrets.get", "c" * 64, "allowed")] * 2
+    assert [list(record) for record in records] == [["time", "vault", "function", "entry_id", "caller", "result", "reason"]] * 2
+    assert [(r["vault"], r["function"], r["caller"], r["result"], r["reason"]) for r in records] == \
+        [(VAULT, "secrets.get", "c" * 64, "allowed", "")] * 2
     ids = [r["entry_id"] for r in records]
     assert all(isinstance(i, str) and len(i) == 32 for i in ids) and ids[0] != ids[1]
     text = "\n".join(daemon.audit.lines)
@@ -140,3 +140,38 @@ def test_writable_container_mount_is_refused(root: Path, source: str) -> None:
         read_only = client.get(VAULT, "Example API 01")
     assert error_of(refused) == NOT_GRANTED
     assert read_only["result"] == {"secrets": SYSTEMS["Example API 01"]}
+
+
+def test_no_audit_line_holds_a_system_name(root: Path) -> None:
+    """Each refusal and failure with a system name in the request, the parameters or a grants file.
+
+    running_daemon() checks the audit lines of each daemon of each test the same way.
+    """
+    home = make_vault(root / "vaults" / VAULT)
+    locked = make_vault(root / "vaults" / "vault-locked", approve=False)
+    write_grants(root / "app", GRANTED + "  - {vault: vault-locked}\n")
+    write_grants(root / "bad", None, "secrets.get:\n  - {vault: vault-example, system: Example API 01}\n")
+    write_grants(root / "yaml", None, "secrets.get: [Example API 01\n")
+    vaults = {VAULT: home, "vault-locked": locked}
+    lines: list[str] = []
+    for folder in ("app", "bad", "yaml"):
+        with running_daemon(root, vaults, caller_of(root / folder)) as daemon, daemon.client() as client:
+            client.get(VAULT, "Example API 01")
+            client.get(VAULT, "Example Gone 01")
+            client.get("vault-locked", "Example API 01")
+            client.get("vault-other", "Example API 01")
+            client.call("secrets.get", {"vault": VAULT, "entry": "Example API 01", "Example DB 01": "x"})
+            client.call("secrets.get", {"vault": "Example DB 01", "entry": "Example API 01"})
+            client.call("Example DB 01", {"vault": VAULT, "entry": "Example API 01"})
+        lines += daemon.audit.lines
+    with running_daemon(root, vaults, caller_of(root / "app"),
+                        mounts=[ContainerMount("d" * 64, str(home), writable=True)]) as daemon, \
+            daemon.client() as client:
+        client.get(VAULT, "Example API 01")
+    lines += daemon.audit.lines
+    assert_no_names(lines)
+    reasons = {str(record["reason"]) for record in map(json.loads, (line.removeprefix("AUDIT ") for line in lines))}
+    assert "no grant entry gives the vault" in reasons and "the vault has no such system" in reasons
+    assert "the vault does not open: no clone key of the recipient opens the vault" in reasons
+    assert "unknown params" in reasons and any(reason.endswith("is not valid") for reason in reasons)
+    assert any("writable mount" in reason for reason in reasons)

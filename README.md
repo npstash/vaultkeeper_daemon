@@ -181,14 +181,19 @@ journalctl -u maya-auth-vaultkeeper-daemon.service | grep AUDIT
 Each request writes one audit line with exactly these keys, in this order:
 
 ```text
-AUDIT {"time":"<UTC date-time>","vault":"<vault name>","function":"secrets.get","entry_id":"<entry ID>","caller":"<container ID>","result":"allowed | refused | failed"}
+AUDIT {"time":"<UTC date-time>","vault":"<vault name>","function":"secrets.get","entry_id":"<entry ID>","caller":"<container ID>","result":"allowed | refused | failed","reason":"<reason>"}
 ```
 
 - `entry_id` is the entry ID of the system in the vault, also for a refusal. It is empty if the vault does not
   open. `auth --vault <vault> get-system <ID>` gives the system with the passphrase.
 - `vault` and `entry_id` are empty if the request did not reach `secrets.get`, e.g. for a caller that is not
   identified. `caller` is empty if the caller is not identified.
-- The line has no secret, no secret name, no system name and no reason.
+- `reason` is empty for an allowed request. Else it is the reason of the refusal or the failure, e.g.
+  `no grant entry gives the vault`, `the vault does not open: no clone key of the recipient opens the vault` or
+  `<path> has a writable mount of ...`.
+- `function` is `?` for a method that the daemon does not have: the client gives the name.
+- The line has no secret, no secret name and no system name. The reasons of the daemon are fixed texts. The
+  daemon removes the parameter names of the client and the error text of a grants file from a reason.
 
 ## Development
 

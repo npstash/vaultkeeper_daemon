@@ -271,13 +271,21 @@ these keys, in this order:
 | --- | --- |
 | `time` | The UTC date and time of the server, e.g. `2026-12-09T10:00:00.000000Z` |
 | `vault` | The vault name of the request, or empty |
-| `function` | The method, e.g. `secrets.get` |
+| `function` | The method, e.g. `secrets.get`, or `?` for a method that the daemon does not have |
 | `entry_id` | The entry ID of the system in the vault, also for a refusal. Empty if the vault does not open or the request has no vault |
 | `caller` | The container ID of the caller, or empty for a caller that is not identified |
 | `result` | `allowed`, `refused` or `failed` |
+| `reason` | Empty for `allowed`. Else the reason of the refusal or the failure: of peercred-rpc or of the daemon |
 
-The line never has a secret, a secret name, a system name or a reason. The server of peercred-rpc gives its own
-line to the audit line component, an `AuditSink`. The component writes only these keys.
+The line never has a secret, a secret name or a system name. The server of peercred-rpc gives its own line to the
+audit line component, an `AuditSink`. The component writes only these keys. For the reason:
+
+- The credential handler and the vault reader give only fixed texts, e.g. `no grant entry gives the vault` and
+  `the vault does not open: no clone key of the recipient opens the vault`. They do not copy a text of maya-auth.
+- The path guard and the grants check of peercred-rpc give paths, e.g. `<path> has a writable mount of ...`.
+- The component removes each part that the client or a grants file gives: the names after `unknown params` and
+  `unknown members`, and the error text after `<file> is not valid`. It cuts a reason after
+  `AUDIT_REASON_LENGTH_MAX` (300) characters.
 
 ## 9. Deployment
 
@@ -361,13 +369,13 @@ Other behaviour of the unit:
   - The checks of the owner and the write bits do not read POSIX ACLs. Do not set ACLs on the grants folders and
     the grants files.
   - `status` reads the files of the vault clones. It does not open a vault: the key passphrase is only in the unit.
-  - The audit line has no reason of a refusal or a failure.
 
 ## 12. Default values
 
 | Name | Default | Unit | Configuration key | Meaning |
 | --- | --- | --- | --- | --- |
 | `ENTRY_LENGTH_MAX` | 256 | characters | n/a (constant) | Longest system name of a request |
+| `AUDIT_REASON_LENGTH_MAX` | 300 | characters | n/a (constant) | Longest reason in an audit line |
 | `DAEMON_MEMORY_MAX` | 1073741824 | bytes | `MemoryMax=` of the unit | Memory limit of the unit |
 | `REQUEST_SIZE_MAX` | 65536 | bytes | `limits.request_size_max` | Largest request line |
 | `CONNECTIONS_MAX` | 64 | connections | `limits.connections_max` | Connections at the same time |

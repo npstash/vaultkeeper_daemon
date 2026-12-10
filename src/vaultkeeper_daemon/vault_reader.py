@@ -10,11 +10,11 @@ from maya_auth import (CredentialStore, CredentialStoreBuilder, CredentialStoreE
 
 
 class EntryNotFound(Exception):
-    """The vault is not configured, or it has no such system. The message holds no system name."""
+    """The vault is not configured, or it has no such system. The message is a fixed text: no system name."""
 
 
 class VaultUnavailable(Exception):
-    """The vault does not open. The message holds no system name."""
+    """The vault does not open. The message is a fixed text: no system name and no text of maya-auth."""
 
 
 class SecretsReader(ABC):
@@ -69,11 +69,11 @@ class VaultSecretsReader(SecretsReader):
             return self._store.get_credential(vault, entry)
         except SecretNotFoundError as exc:
             kinds = {reason.kind for reason in exc.reasons}
-            if kinds <= {MissKind.MISSING, MissKind.NOT_GRANTED}:
-                raise EntryNotFound("the vault has no such system") from None
-            # The texts of the other kinds hold no system name: they tell why the vault does not open.
-            raise VaultUnavailable("; ".join(str(reason) for reason in exc.reasons
-                                             if reason.kind in (MissKind.LOCKED, MissKind.ABSENT))) from None
+            if MissKind.LOCKED in kinds:
+                raise VaultUnavailable("no clone key of the recipient opens the vault") from None
+            if MissKind.ABSENT in kinds:
+                raise VaultUnavailable("the vault home is not mounted or holds no vault.json") from None
+            raise EntryNotFound("the vault has no such system") from None
         except CredentialStoreError as exc:
             raise VaultUnavailable(f"the credential store failed: {type(exc).__name__}") from None
 

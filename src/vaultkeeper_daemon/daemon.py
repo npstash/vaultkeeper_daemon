@@ -26,7 +26,7 @@ def server_config(config: DaemonConfig, audit: AuditSink | None = None) -> Serve
     """The configuration of the server of peercred-rpc. The audit lines go to `audit`, by default to stdout."""
     socket_path = config.socket.path if config.socket.activation is Activation.BIND else None
     return ServerConfig(SERVER_NAME, config.grants, socket_path=socket_path, limits=config.limits,
-                        refused_labels=config.refused_labels, audit=AuditLine(audit or StdoutSink()))
+                        refused_labels=config.refused_labels, audit=AuditLine(audit or StdoutSink(), frozenset({METHOD})))
 
 
 def daemon_methods(config: DaemonConfig, reader: SecretsReader) -> Mapping[str, Method]:

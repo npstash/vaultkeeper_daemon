@@ -8,8 +8,8 @@ from maya_auth.testing import make_vault as make_test_vault
 
 RECIPIENT = "vaultkeeper-test"
 VAULT = "vault-example"
-SYSTEMS: dict[str, dict[str, str]] = {"Example API 01": {"token": "example-token-1", "user": "example-user"},
-                                      "Example DB 01": {"password": "example-password-1"}}
+SYSTEMS: dict[str, dict[str, str]] = {"Example API 01": {"api-token-name": "example-token-1", "api-user-name": "example-user"},
+                                      "Example DB 01": {"db-password-name": "example-password-1"}}
 
 
 def make_vault(home: Path, systems: dict[str, dict[str, str]] | None = None,

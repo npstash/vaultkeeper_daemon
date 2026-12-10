@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from fakes import MemoryAudit
-from vaultkeeper_daemon.audit import AuditLine
+from vaultkeeper_daemon.audit import AuditLine, safe_reason
 from vaultkeeper_daemon.config import Activation, ConfigError, SocketConfig, parse_config
 from vaultkeeper_daemon.daemon import daemon_methods, give_socket_to_group, server_config
 from vaultkeeper_daemon.secrets_get import SecretsGet
@@ -58,7 +58,7 @@ def test_bound_socket_gets_the_group_and_mode_0660(tmp_path: Path, monkeypatch: 
 
 def test_audit_line_has_exactly_the_fields_of_the_daemon() -> None:
     memory = MemoryAudit()
-    audit = AuditLine(memory)
+    audit = AuditLine(memory, frozenset({"secrets.get"}))
     audit.write('AUDIT {"time":"2026-12-09T10:00:00.000000Z","daemon":"maya-auth-vaultkeeper-daemon",'
                 '"op":"secrets.get","caller":{"deploy_folder":"/srv/example/containers/app","service":"app",'
                 '"project":"app","container_id":"' + "c" * 64 + '","image_id":"sha256:1"},'
@@ -68,6 +68,21 @@ def test_audit_line_has_exactly_the_fields_of_the_daemon() -> None:
                 '"result":"refused"}')
     assert memory.lines == [
         'AUDIT {"time":"2026-12-09T10:00:00.000000Z","vault":"vault-example","function":"secrets.get",'
-        '"entry_id":"' + "0" * 32 + '","caller":"' + "c" * 64 + '","result":"refused"}',
+        '"entry_id":"' + "0" * 32 + '","caller":"' + "c" * 64 + '","result":"refused","reason":"x"}',
         'AUDIT {"time":"2026-12-09T10:00:01.000000Z","vault":"","function":"secrets.get","entry_id":"",'
-        '"caller":"","result":"refused"}']
+        '"caller":"","result":"refused","reason":"the caller is not identified"}']
+    audit.write('AUDIT {"time":"t","op":"secrets.get","caller":null,"details":{"reason":"client closed"},'
+                '"result":"allowed"}')
+    assert memory.lines[-1].endswith('"result":"allowed","reason":""}')     # no reason for an allowed request
+    audit.write('AUDIT {"time":"t","op":"Example API 01","caller":null,"details":{"reason":"unknown method"},'
+                '"result":"refused"}')
+    assert '"function":"?"' in memory.lines[-1] and "Example" not in memory.lines[-1]
+
+
+def test_reason_loses_the_free_text_of_the_client_and_of_a_grants_file() -> None:
+    assert safe_reason("unknown params: Example API 01, token") == "unknown params"
+    assert safe_reason("unknown members: Example API 01") == "unknown members"
+    assert safe_reason("app-grants.override.yaml is not valid: line 2: {vault: v, system: Example API 01}") == \
+        "app-grants.override.yaml is not valid"
+    assert safe_reason("no grant entry gives the vault") == "no grant entry gives the vault"
+    assert len(safe_reason("x" * 1000)) == 300
