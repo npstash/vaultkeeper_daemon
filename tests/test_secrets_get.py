@@ -28,8 +28,8 @@ class FakeReader(SecretsReader):
             raise EntryNotFound("the vault has no such system")
         return {"token": "example-token-1"}
 
-    def entry_id(self, vault: str, entry: str) -> str:
-        return "" if not self.opens or vault != "vault-example" else "0" * 32
+    def entry_id(self, vault: str, entry: str) -> str | None:
+        return None if not self.opens or vault != "vault-example" else "0" * 32
 
 
 VAULTS = (VaultConfig("vault-example", Path("/run/vk/vault-example"), Path("/srv/example/vaults/vault-example")),

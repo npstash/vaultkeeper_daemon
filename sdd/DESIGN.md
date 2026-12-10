@@ -366,7 +366,7 @@ The apt package `maya-auth-vaultkeeper-daemon` installs the daemon. `packaging/b
 | --- | --- |
 | Version | `packaging/VERSION` |
 | Architecture | `all` |
-| Depends | `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-auth (>= 1.0.0)`, `systemd` |
+| Depends | `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-auth (>= 0.0.2)`, `systemd` |
 | Recommends | `libtss2-rc0t64` |
 
 The maintainer scripts:

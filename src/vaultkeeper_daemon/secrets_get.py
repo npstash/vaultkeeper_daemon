@@ -42,8 +42,9 @@ class SecretsGet(RequestMethod[SecretsQuery]):
             raise InvalidGrant(f"an entry of {METHOD} has exactly the field vault with a vault name")
 
     def call(self, params: SecretsQuery, context: CallContext) -> JsonValue:
-        # The entry ID goes into the audit line also for a refusal.
-        context.audit(vault=params.vault, entry_id=self._reader.entry_id(params.vault, params.entry))
+        # The entry ID goes into the audit line also for a refusal. Without an entry ID, the field is empty.
+        entry_id = self._reader.entry_id(vault=params.vault, entry=params.entry)
+        context.audit(vault=params.vault, entry_id=entry_id if entry_id is not None else "")
         if not any(entry.get("vault") == params.vault for entry in context.grants.of(METHOD)):
             raise NotGranted("no grant entry gives the vault")
         vault = self._vaults.get(params.vault)

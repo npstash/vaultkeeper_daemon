@@ -47,10 +47,10 @@ def test_entry_id_only_for_a_vault_that_opens(tmp_path: Path) -> None:
     home = make_vault(tmp_path / VAULT)
     locked = make_vault(tmp_path / "vault-locked", approve=False)
     reader = vault_secrets_reader({VAULT: home, "vault-locked": locked}, RECIPIENT)
-    first = reader.entry_id(VAULT, "Example API 01")
-    assert len(first) == 32 and first == reader.entry_id(VAULT, "Example API 01")
-    assert reader.entry_id(VAULT, "Example Gone 01") not in ("", first)   # the ID does not tell if the system exists
-    assert reader.entry_id("vault-locked", "Example API 01") == ""
-    assert reader.entry_id("vault-other", "Example API 01") == ""
+    first = reader.entry_id(vault=VAULT, entry="Example API 01")
+    assert first is not None and len(first) == 32 and first == reader.entry_id(vault=VAULT, entry="Example API 01")
+    assert reader.entry_id(vault=VAULT, entry="Example Gone 01") not in (None, first)   # it does not tell if the system exists
+    assert reader.entry_id(vault="vault-locked", entry="Example API 01") is None
+    assert reader.entry_id(vault="vault-other", entry="Example API 01") is None
     with pytest.raises(VaultUnavailable):
         reader.read("vault-locked", "Example API 01")

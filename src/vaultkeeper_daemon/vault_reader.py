@@ -5,8 +5,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from pathlib import Path
 
-from maya_auth import (CredentialStore, CredentialStoreBuilder, CredentialStoreError, MissKind, SecretNotFoundError,
-                       VaultLocator)
+from maya_auth import (CredentialStore, CredentialStoreError, CredentialStoreFactory, MissKind, SecretNotFoundError,
+                       VaultHome)
 
 
 class EntryNotFound(Exception):
@@ -29,44 +29,26 @@ class SecretsReader(ABC):
         """
 
     @abstractmethod
-    def entry_id(self, vault: str, entry: str) -> str:
-        """Give the entry ID of the system in the vault, or "" if the vault is not configured or does not open."""
-
-
-class MountedVaults(VaultLocator):
-    """The vault home of each configured vault: a fixed path. Another vault name has no vault home."""
-
-    def __init__(self, vaults: Mapping[str, Path]) -> None:
-        self._vaults = dict(vaults)
-
-    def configured(self, vault: str) -> bool:
-        """True if the configuration names the vault."""
-        return vault in self._vaults
-
-    def locate(self, vault: str) -> Path | None:
-        home = self._vaults.get(vault)
-        return home if home is not None and home.is_dir() else None
-
-    def missing(self, vault: str) -> str:
-        return f"the vault {vault} is not configured or not mounted"
+    def entry_id(self, vault: str, entry: str) -> str | None:
+        """Give the entry ID of the system in the vault, or None if the vault is not configured or does not open."""
 
 
 class VaultSecretsReader(SecretsReader):
-    """Reads the vaults through a credential store with only the vault source.
+    """Reads the configured vaults through a credential store with only the vault source.
 
     The store opens the vault at each read. Thus a new vault.json, e.g. after a git pull or a rotation of the
     master key, takes effect at the next request.
     """
 
-    def __init__(self, vaults: MountedVaults, store: CredentialStore) -> None:
-        self._vaults = vaults
+    def __init__(self, vaults: Mapping[str, Path], store: CredentialStore) -> None:
+        self._vaults = frozenset(vaults)
         self._store = store
 
     def read(self, vault: str, entry: str) -> Mapping[str, str]:
-        if not self._vaults.configured(vault):
+        if vault not in self._vaults:
             raise EntryNotFound("the vault is not configured")
         try:
-            return self._store.get_credential(vault, entry)
+            return self._store.get_credential(vault=vault, system=entry)
         except SecretNotFoundError as exc:
             kinds = {reason.kind for reason in exc.reasons}
             if MissKind.LOCKED in kinds:
@@ -77,12 +59,12 @@ class VaultSecretsReader(SecretsReader):
         except CredentialStoreError as exc:
             raise VaultUnavailable(f"the credential store failed: {type(exc).__name__}") from None
 
-    def entry_id(self, vault: str, entry: str) -> str:
-        return self._store.entry_id(vault, entry) if self._vaults.configured(vault) else ""
+    def entry_id(self, vault: str, entry: str) -> str | None:
+        return self._store.entry_id(vault=vault, system=entry) if vault in self._vaults else None
 
 
 def vault_secrets_reader(vaults: Mapping[str, Path], recipient: str) -> SecretsReader:
     """The reader of the configured vaults. Only the clone key `recipient` opens a vault. No access log."""
-    locator = MountedVaults(vaults)
-    store = CredentialStoreBuilder().with_vault(locator=locator, recipient=recipient, access_log=False).build()
-    return VaultSecretsReader(locator, store)
+    store = CredentialStoreFactory.vaults(homes=[VaultHome(name=name, path=path) for name, path in vaults.items()],
+                                          recipient=recipient, access_log=False)
+    return VaultSecretsReader(vaults=vaults, store=store)

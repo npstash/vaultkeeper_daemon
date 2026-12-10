@@ -30,7 +30,7 @@ Ubuntu 24.04 or 26.04 with systemd, Docker Engine and a TPM 2.0. The apt package
 | Package | Relation | Use |
 | --- | --- | --- |
 | `python3` (3.12 to 3.14), `python3-venv` | Depends | The virtual environment of the daemon. |
-| `maya-auth` (0.0.1 or later) | Depends | The command `auth`. The enrolment uses it. |
+| `maya-auth` (0.0.2 or later) | Depends | The command `auth`. The enrolment uses it. |
 | `systemd` | Depends | The units, `systemd-tmpfiles` and `systemd-creds`. |
 | `libtss2-rc0t64` | Recommends | `systemd-creds` uses the TPM with it. Without it, `systemd-analyze has-tpm2` gives `partial`. |
 
