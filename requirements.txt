@@ -1,6 +1,6 @@
 # Pinned runtime dependencies. The wheels of maya-auth and peercred-rpc come from their GitHub releases.
-peercred-rpc @ https://github.com/npstash/peercred-rpc/releases/download/peercred-rpc-v1.0.0/peercred_rpc-1.0.0-py3-none-any.whl
-maya-auth @ https://github.com/npstash/maya-auth/releases/download/maya-auth-v1.0.0/maya_auth-1.0.0-py3-none-any.whl
+peercred-rpc @ https://github.com/npstash/peercred-rpc/releases/download/peercred-rpc-v0.0.1/peercred_rpc-0.0.1-py3-none-any.whl
+maya-auth @ https://github.com/npstash/maya-auth/releases/download/maya-auth-v0.0.1/maya_auth-0.0.1-py3-none-any.whl
 PyYAML==6.0.3
 docker==7.2.0
 cryptography==50.0.2

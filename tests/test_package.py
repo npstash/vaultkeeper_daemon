@@ -65,7 +65,7 @@ def test_control_fields(deb: Path) -> None:
     assert _field(deb, "Architecture") == "all"
     assert _field(deb, "Maintainer") == "npstash <45963326+npstash@users.noreply.github.com>"
     assert [item.strip() for item in _field(deb, "Depends").split(",")] == [
-        "python3 (>= 3.12)", "python3 (<< 3.15)", "python3-venv", "maya-auth (>= 1.0.0)", "systemd"]
+        "python3 (>= 3.12)", "python3 (<< 3.15)", "python3-venv", "maya-auth (>= 0.0.1)", "systemd"]
     assert _field(deb, "Recommends") == "libtss2-rc0t64"
     assert int(_field(deb, "Installed-Size")) > 0
 
