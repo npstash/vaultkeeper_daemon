@@ -22,7 +22,8 @@ class SecretsQuery:
 
 
 class SecretsGet(RequestMethod[SecretsQuery]):
-    """Gives the secrets of one system if a grant entry of the caller gives its vault.
+    """Gives the url, the authority information and the secrets of one system if a grant entry of the caller gives
+    its vault.
 
     A vault that is not granted and a system that does not exist give the same refusal. A granted vault that
     does not open gives a failure. The audit line gets the vault name and the entry ID, never the system name.
@@ -55,9 +56,10 @@ class SecretsGet(RequestMethod[SecretsQuery]):
         if vault.clone is not None:
             context.paths.check(str(vault.clone), kind=PathKind.FOLDER, missing_ok=True)
         try:
-            secrets = self._reader.read(params.vault, params.entry)
+            credential = self._reader.read(params.vault, params.entry)
         except EntryNotFound as exc:
             raise NotGranted(str(exc)) from None
         except VaultUnavailable as exc:
             raise Failed(f"the vault does not open: {exc}") from None
-        return {"secrets": dict(secrets)}
+        return {"url": credential.url, "authority_info": list(credential.authority_info),
+                "secrets": dict(credential.secrets)}

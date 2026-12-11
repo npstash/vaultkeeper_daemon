@@ -87,7 +87,7 @@ flowchart TD
   the configuration. It identifies the caller, reads and checks the grants files, and gives the audit line of each
   request to the audit line component. peercred-rpc defines its behaviour and its limits.
 - **Credential handler:** the method `secrets.get`. It checks the grant of the vault and the vault paths, and gives
-  the secrets. See flow 7.1.
+  the url, the authority information and the secrets of the system. See flow 7.1.
 - **Audit line:** an `AuditSink` of peercred-rpc. It writes the audit line of the daemon from the line of the server.
   See section 8.5.
 - **Vault reader:** reads one system of a configured vault through the credential store of maya-auth. The store has
@@ -108,13 +108,14 @@ flowchart TD
 
 | Container | Operation | Description |
 | --- | --- | --- |
-| Daemon | `secrets.get` | Give each secret of one system of one vault. Parameters: `vault` (a vault name) and `entry` (a system name, up to `ENTRY_LENGTH_MAX` (256) characters). Result: `{"secrets": {<key>: <value>}}`. A grant entry gives a whole vault. A vault that is not granted, a vault that is not configured and a system that does not exist give `-32001`. A granted vault that does not open gives `-32002`. A missing, unknown or wrong parameter gives `-32602`. See flow 7.1. |
+| Daemon | `secrets.get` | Give the url, the authority information and each secret of one system of one vault. Parameters: `vault` (a vault name) and `entry` (a system name, up to `ENTRY_LENGTH_MAX` (256) characters). Result: `{"url": <url or null>, "authority_info": [<text>, ...], "secrets": {<key>: <value>}}`. The url is `null` and `authority_info` is empty if the system in the vault has none. A grant entry gives a whole vault. A vault that is not granted, a vault that is not configured and a system that does not exist give `-32001`. A granted vault that does not open gives `-32002`. A missing, unknown or wrong parameter gives `-32602`. See flow 7.1. |
 
 - The daemon has no list method and no write method.
 - The other errors of the protocol, the framing and the identification of the caller come from peercred-rpc.
 - Each refusal gives the same error without detail.
 - A container with a writable mount of the vault home or of the vault clone, or of a parent of them, gives `-32001`.
 - A client gives the socket path to the credential store of maya-auth, e.g. in `AUTH_TRANSPORT_SOCKET`.
+- A client needs maya-auth 0.0.5 or later. An earlier client refuses the result as a damaged response.
 - Mount the socket folder read-only into the client container. Run the container as a user other than root, with a
   read-only root file system and `no-new-privileges`.
 
@@ -123,7 +124,7 @@ flowchart TD
 | Component | Interface | Used by |
 | --- | --- | --- |
 | Credential handler | Read and check the parameters of `secrets.get`. Check a grant entry. Do a request | Server |
-| Vault reader | Give the secrets of (vault, system), or "not found", or "does not open" | Credential handler |
+| Vault reader | Give the credential of (vault, system): the url, the authority information and the secrets. Or "not found", or "does not open" | Credential handler |
 | Audit line | Write one audit line of the daemon for each line of the server | Server |
 | Admin command | `configure`, `add-vault`, `remove-vault`, `status`. See flow 7.2 | Administrator, package install |
 
@@ -144,7 +145,7 @@ sequenceDiagram
         H-->>S: not granted
     else the vault is granted
         H->>R: read (vault, entry)
-        R-->>H: secrets, or not found, or does not open
+        R-->>H: credential, or not found, or does not open
     end
     H-->>S: result or error
     S-->>C: response
@@ -162,7 +163,7 @@ sequenceDiagram
    not writable by another user, and no writable container mount of it or of a parent. A missing path is no refusal
    here. A refusal gives `-32001`.
 7. The reader asks the credential store for the system. The kind of the miss of the vault source gives the result:
-   - The store gives the secrets. The response has them.
+   - The store gives the credential. The response has its url, its authority information and its secrets.
    - `MISSING`: the vault has no such system: `-32001`.
    - `LOCKED`: no clone key of the recipient opens the vault, e.g. before the approval of the enrolment: `-32002`.
    - `ABSENT`: the vault home is not mounted or has no `vault.json`: `-32002`.
@@ -268,7 +269,7 @@ The schemas are in `secrets.openrpc.json` of maya-auth:
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "secrets.get", "params": {"vault": "vault-example", "entry": "Example API 01"}}
-{"jsonrpc": "2.0", "id": 1, "result": {"secrets": {"token": "example-token"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"url": "https://api.example.com", "authority_info": ["Example authority"], "secrets": {"token": "example-token"}}}
 {"jsonrpc": "2.0", "id": 1, "error": {"code": -32001, "message": "not granted"}}
 ```
 
@@ -393,7 +394,7 @@ The apt package `maya-auth-vaultkeeper-daemon` installs the daemon. `packaging/b
 | --- | --- |
 | Version | `packaging/VERSION` |
 | Architecture | `all` |
-| Depends | `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-auth (>= 0.0.2)`, `systemd` |
+| Depends | `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-auth (>= 0.0.5)`, `systemd` |
 | Recommends | `libtss2-rc0t64` |
 
 The maintainer scripts:

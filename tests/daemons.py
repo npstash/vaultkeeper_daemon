@@ -17,6 +17,7 @@ from peercred_rpc import Caller, ContainerMount, GrantsLocation, RpcServer, Serv
 from fakes import MemoryAudit
 from vaultkeeper_daemon.config import Activation, DaemonConfig, SocketConfig, VaultConfig
 from vaultkeeper_daemon.daemon import config_reader, daemon_methods, server_config
+from vaultkeeper_daemon.vault_reader import SecretsReader
 from vaults import RECIPIENT, SYSTEMS
 
 SOCKET = "vaultkeeper.sock"     # relative to the working folder: a socket path has at most 107 bytes
@@ -99,15 +100,34 @@ def audit_records(daemon: RunningDaemon) -> list[dict[str, object]]:
     return records
 
 
+_readers: dict[str, tuple[DaemonConfig, SecretsReader]] = {}
+
+
+def process_reader(config: DaemonConfig) -> SecretsReader:
+    """The vault reader of the process. maya-auth allows one credential store in each process.
+
+    A test runs in its own process (mark forked). All daemons of one test must have the same vaults and recipient.
+    """
+    if "reader" not in _readers:
+        _readers["reader"] = (config, config_reader(config))
+    first, reader = _readers["reader"]
+    if (first.vault_paths(), first.recipient) != (config.vault_paths(), config.recipient):
+        raise AssertionError("each daemon of a test must have the same vaults and recipient: split the test")
+    return reader
+
+
 @contextmanager
 def running_daemon(root: Path, vaults: dict[str, Path], caller: Caller | None, recipient: str = RECIPIENT,
                    mounts: Sequence[ContainerMount] = ()) -> Iterator[RunningDaemon]:
-    """The daemon of `daemon_config` with the test caller `caller`. The working folder must be `root`."""
+    """The daemon of `daemon_config` with the test caller `caller`. The working folder must be `root`.
+
+    The daemon uses the vault reader of the process: see process_reader.
+    """
     config = daemon_config(root, vaults, recipient)
     audit = MemoryAudit()
     Path(SOCKET).unlink(missing_ok=True)
     server = (ServerBuilder(server_config(config, audit))
-              .methods(daemon_methods(config, config_reader(config)))
+              .methods(daemon_methods(config, process_reader(config)))
               .with_test_caller(caller, mounts=mounts)
               .build())
     thread = threading.Thread(target=server.serve_forever, daemon=True)

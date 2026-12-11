@@ -10,6 +10,9 @@ from peercred_rpc import ContainerMount
 from daemons import GRANTS_FILE, OVERRIDE_FILE, caller_of, running_daemon, write_grants
 from vaults import VAULT, make_vault
 
+# maya-auth allows one credential store in each process: each test runs in its own process.
+pytestmark = pytest.mark.forked
+
 GRANTED = "secrets.get:\n  - {vault: vault-example}\n"
 NOT_GRANTED = {"code": -32001, "message": "not granted"}
 

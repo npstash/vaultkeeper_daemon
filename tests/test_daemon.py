@@ -37,6 +37,7 @@ def test_server_config_takes_the_values_of_the_configuration() -> None:
     assert server_config(bind).socket_path == "/run/example-services/vaultkeeper.sock"
 
 
+@pytest.mark.forked                  # maya-auth allows one credential store in each process
 def test_the_daemon_has_only_secrets_get() -> None:
     config = parse_config(CONFIG)
     methods = daemon_methods(config, vault_secrets_reader(config.vault_paths(), config.recipient))

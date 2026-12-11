@@ -9,6 +9,9 @@ import pytest
 from daemons import audit_records, caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault
 
+# maya-auth allows one credential store in each process: each test runs in its own process.
+pytestmark = pytest.mark.forked
+
 
 def test_ungranted_and_unknown_give_equal_responses_without_secrets(tmp_path: Path,
                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
@@ -29,7 +32,7 @@ def test_ungranted_and_unknown_give_equal_responses_without_secrets(tmp_path: Pa
     text = json.dumps(responses)
     values = [value for secrets in SYSTEMS.values() for value in secrets.values()] + ["example-key-1"]
     assert not any(value in text for value in values)
-    assert granted["result"] == {"secrets": SYSTEMS["Example API 01"]}       # the same daemon gives the granted vault
+    assert granted["result"] == {"url": None, "authority_info": [], "secrets": SYSTEMS["Example API 01"]}       # the same daemon gives the granted vault
     refused = [record for record in audit_records(daemon) if record["result"] == "refused"]
     assert len(refused) == 4
     assert "Example" not in "\n".join(daemon.audit.lines)          # no system name in the audit

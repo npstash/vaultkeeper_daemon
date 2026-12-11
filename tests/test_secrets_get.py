@@ -1,10 +1,10 @@
 """Unit tests of the credential handler secrets.get, with a fake vault reader and a fake call context."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from maya_auth import Credential
 from peercred_rpc import Failed, Grants, InvalidGrant, InvalidParams, NotGranted, Params, PathKind
 
 from fakes import FakeContext, FakeGuard
@@ -20,13 +20,14 @@ class FakeReader(SecretsReader):
         self.opens = opens
         self.reads: list[tuple[str, str]] = []
 
-    def read(self, vault: str, entry: str) -> Mapping[str, str]:
+    def read(self, vault: str, entry: str) -> Credential:
         self.reads.append((vault, entry))
         if not self.opens:
             raise VaultUnavailable("no clone key opens the vault")
         if (vault, entry) != ("vault-example", "Example API 01"):
             raise EntryNotFound("the vault has no such system")
-        return {"token": "example-token-1"}
+        return Credential(url="https://api.example.com", authority_info=("Example authority", "Example contact"),
+                          secrets={"token": "example-token-1"})
 
     def entry_id(self, vault: str, entry: str) -> str | None:
         return None if not self.opens or vault != "vault-example" else "0" * 32
@@ -66,7 +67,8 @@ def test_granted_vault_gives_the_secrets_and_audits_vault_and_entry_id() -> None
     guard = FakeGuard()
     context = FakeContext(grants("vault-other", "vault-example"), guard)
     result = method(FakeReader()).call(SecretsQuery("vault-example", "Example API 01"), context)
-    assert result == {"secrets": {"token": "example-token-1"}}
+    assert result == {"url": "https://api.example.com", "authority_info": ["Example authority", "Example contact"],
+                      "secrets": {"token": "example-token-1"}}
     assert context.details == {"vault": "vault-example", "entry_id": "0" * 32}
     assert guard.checks == [("/run/vk/vault-example", PathKind.FOLDER, True, False),          # the mount in the unit
                             ("/srv/example/vaults/vault-example", PathKind.FOLDER, True, False)]  # the clone

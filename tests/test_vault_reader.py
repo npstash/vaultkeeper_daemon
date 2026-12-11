@@ -5,14 +5,21 @@ from pathlib import Path
 
 import pytest
 
+from maya_auth import Credential
+
 from vaults import RECIPIENT, SYSTEMS, VAULT, make_vault
 from vaultkeeper_daemon.vault_reader import EntryNotFound, VaultUnavailable, vault_secrets_reader
+
+# maya-auth allows one credential store in each process: each test runs in its own process.
+pytestmark = pytest.mark.forked
 
 
 def test_reads_each_secret_of_a_system(tmp_path: Path) -> None:
     home = make_vault(tmp_path / VAULT)
     reader = vault_secrets_reader({VAULT: home}, RECIPIENT)
-    assert dict(reader.read(VAULT, "Example API 01")) == SYSTEMS["Example API 01"]
+    credential = reader.read(VAULT, "Example API 01")
+    assert isinstance(credential, Credential)
+    assert (credential.url, credential.authority_info, dict(credential.secrets)) == (None, (), SYSTEMS["Example API 01"])
     with pytest.raises(EntryNotFound) as unknown:
         reader.read(VAULT, "Example Gone 01")
     assert "Example Gone 01" not in str(unknown.value)
@@ -26,7 +33,11 @@ def test_only_the_clone_key_of_the_recipient_opens_the_vault(tmp_path: Path) -> 
     with pytest.raises(VaultUnavailable) as error:
         reader.read(VAULT, "Example API 01")
     assert "Example API 01" not in str(error.value)
-    assert dict(vault_secrets_reader({VAULT: home}, "other-clone").read(VAULT, "Example API 01"))
+
+
+def test_the_clone_key_of_another_recipient_opens_its_vault(tmp_path: Path) -> None:
+    home = make_vault(tmp_path / VAULT, recipient="other-clone")
+    assert dict(vault_secrets_reader({VAULT: home}, "other-clone").read(VAULT, "Example API 01").secrets)
 
 
 def test_missing_mount_does_not_open(tmp_path: Path) -> None:

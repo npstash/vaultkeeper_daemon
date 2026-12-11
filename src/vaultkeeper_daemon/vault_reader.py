@@ -1,12 +1,12 @@
-"""Vault reader: the secrets of one system of a configured vault, through the credential store of maya-auth."""
+"""Vault reader: one system of a configured vault, through the credential store of maya-auth."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from pathlib import Path
 
-from maya_auth import (CredentialStore, CredentialStoreError, CredentialStoreFactory, MissKind, SecretNotFoundError,
-                       VaultHome)
+from maya_auth import (Credential, CredentialStore, CredentialStoreError, CredentialStoreFactory, MissKind,
+                       SecretNotFoundError, VaultHome)
 
 
 class EntryNotFound(Exception):
@@ -18,11 +18,11 @@ class VaultUnavailable(Exception):
 
 
 class SecretsReader(ABC):
-    """Gives the secrets and the entry ID of one system of one vault."""
+    """Gives the url, the authority information, the secrets and the entry ID of one system of one vault."""
 
     @abstractmethod
-    def read(self, vault: str, entry: str) -> Mapping[str, str]:
-        """Give each secret of the system `entry`: secret key -> value.
+    def read(self, vault: str, entry: str) -> Credential:
+        """Give the system `entry`: its url, its authority information and each secret.
 
         Raise EntryNotFound if the vault is not configured or has no such system.
         Raise VaultUnavailable if the vault does not open.
@@ -44,7 +44,7 @@ class VaultSecretsReader(SecretsReader):
         self._vaults = frozenset(vaults)
         self._store = store
 
-    def read(self, vault: str, entry: str) -> Mapping[str, str]:
+    def read(self, vault: str, entry: str) -> Credential:
         if vault not in self._vaults:
             raise EntryNotFound("the vault is not configured")
         try:

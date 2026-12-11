@@ -10,6 +10,9 @@ from peercred_rpc import ContainerMount
 from daemons import assert_no_names, audit_records, caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault
 
+# maya-auth allows one credential store in each process: each test runs in its own process.
+pytestmark = pytest.mark.forked
+
 GRANTED = "secrets.get:\n  - {vault: vault-example}\n"
 NOT_GRANTED = {"code": -32001, "message": "not granted"}
 FAILED = {"code": -32002, "message": "failed"}
@@ -34,8 +37,8 @@ def test_granted_vault_gives_the_secrets(root: Path) -> None:
     with running_daemon(root, {VAULT: home}, caller_of(root / "app")) as daemon, daemon.client() as client:
         first = client.get(VAULT, "Example API 01")
         second = client.get(VAULT, "Example DB 01")      # one connection, more requests
-    assert first == {"jsonrpc": "2.0", "id": 1, "result": {"secrets": SYSTEMS["Example API 01"]}}
-    assert second["result"] == {"secrets": SYSTEMS["Example DB 01"]}
+    assert first == {"jsonrpc": "2.0", "id": 1, "result": {"url": None, "authority_info": [], "secrets": SYSTEMS["Example API 01"]}}
+    assert second["result"] == {"url": None, "authority_info": [], "secrets": SYSTEMS["Example DB 01"]}
     records = audit_records(daemon)
     assert [list(record) for record in records] == [["time", "vault", "function", "entry_id", "caller", "result", "reason"]] * 2
     assert [(r["vault"], r["function"], r["caller"], r["result"], r["reason"]) for r in records] == \
@@ -139,7 +142,7 @@ def test_writable_container_mount_is_refused(root: Path, source: str) -> None:
             daemon.client() as client:
         read_only = client.get(VAULT, "Example API 01")
     assert error_of(refused) == NOT_GRANTED
-    assert read_only["result"] == {"secrets": SYSTEMS["Example API 01"]}
+    assert read_only["result"] == {"url": None, "authority_info": [], "secrets": SYSTEMS["Example API 01"]}
 
 
 def test_no_audit_line_holds_a_system_name(root: Path) -> None:

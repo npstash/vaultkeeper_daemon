@@ -8,6 +8,9 @@ import pytest
 from daemons import caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault, update_vault
 
+# maya-auth allows one credential store in each process: each test runs in its own process.
+pytestmark = pytest.mark.forked
+
 
 def test_new_system_after_a_pull_without_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
@@ -20,5 +23,5 @@ def test_new_system_after_a_pull_without_restart(tmp_path: Path, monkeypatch: py
         new = client.get(VAULT, "Example New 01")
         changed = client.get(VAULT, "Example API 01")
     assert before["error"] == {"code": -32001, "message": "not granted"}
-    assert new["result"] == {"secrets": {"api-token-name": "example-new"}}
-    assert changed["result"] == {"secrets": {"api-token-name": "example-token-2", "api-user-name": "example-user"}}
+    assert new["result"] == {"url": None, "authority_info": [], "secrets": {"api-token-name": "example-new"}}
+    assert changed["result"] == {"url": None, "authority_info": [], "secrets": {"api-token-name": "example-token-2", "api-user-name": "example-user"}}
