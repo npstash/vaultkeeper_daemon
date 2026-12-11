@@ -25,7 +25,6 @@ mkdir -p "$stage/DEBIAN" "$opt/src" "$stage/usr/bin" "$stage/usr/lib/systemd/sys
     | (cd "$project/src" && xargs -0 cp --parents -t "$opt/src")
 cp "$project/requirements.txt" "$opt/requirements.txt"
 cp "$project/systemd/$package.service" "$project/systemd/$package.socket" "$stage/usr/lib/systemd/system/"
-cp "$project/config.example.yaml" "$doc/config.example.yaml"
 cp "$project/LICENSE" "$doc/copyright"
 
 # The admin command. -B: the command writes no bytecode cache into /opt.

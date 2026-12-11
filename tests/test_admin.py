@@ -261,7 +261,7 @@ def test_files_have_no_host_names() -> None:
     """
     forbidden = {"58c4258120c2663e502468794f3e3aa314bf966f837200e1aa3e9c50b428f870",
                  "8e26bfeb3b221ba8a66227e8baf47d99e4bafa47b756ee817177dbc317bc8292"}
-    paths = [PROJECT / "README.md", PROJECT / "config.example.yaml", PROJECT / "run.sh",
+    paths = [PROJECT / "README.md", PROJECT / "run.sh",
              *(PROJECT / "sdd" / name for name in ("DESIGN.md", "STP.md", "QAS.md")),
              *(PROJECT / "src").rglob("*.py"), *(PROJECT / "tests").rglob("*.py"), *(PROJECT / "systemd").iterdir()]
     for path in paths:

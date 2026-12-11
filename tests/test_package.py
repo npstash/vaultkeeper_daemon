@@ -18,7 +18,6 @@ FILES = {
     *(f"{OPT}/src/vaultkeeper_daemon/{path.name}" for path in (PROJECT / "src" / "vaultkeeper_daemon").glob("*.py")),
     f"usr/lib/systemd/system/{PACKAGE}.service",
     f"usr/lib/systemd/system/{PACKAGE}.socket",
-    f"usr/share/doc/{PACKAGE}/config.example.yaml",
     f"usr/share/doc/{PACKAGE}/copyright",
     *EXECUTABLES,
 }
@@ -87,8 +86,7 @@ def test_shipped_files_are_the_files_of_the_project(deb: Path) -> None:
     pairs = {f"{OPT}/requirements.txt": PROJECT / "requirements.txt",
              f"{OPT}/src/main.py": PROJECT / "src" / "main.py",
              f"usr/lib/systemd/system/{PACKAGE}.service": PROJECT / "systemd" / f"{PACKAGE}.service",
-             f"usr/lib/systemd/system/{PACKAGE}.socket": PROJECT / "systemd" / f"{PACKAGE}.socket",
-             f"usr/share/doc/{PACKAGE}/config.example.yaml": PROJECT / "config.example.yaml"}
+             f"usr/lib/systemd/system/{PACKAGE}.socket": PROJECT / "systemd" / f"{PACKAGE}.socket"}
     for name, source in pairs.items():
         assert _read(deb, name) == source.read_text(encoding="utf-8"), name
 

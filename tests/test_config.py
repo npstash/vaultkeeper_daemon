@@ -9,7 +9,6 @@ from peercred_rpc import GrantsLocation, Limits
 from vaultkeeper_daemon.config import (Activation, ConfigError, SocketConfig, VaultConfig, load_config,
                                        parse_config)
 
-PROJECT = Path(__file__).resolve().parent.parent
 MINIMAL = """\
 recipient: vaultkeeper-example
 socket: {path: /run/example/vaultkeeper.sock, group: example-services}
@@ -19,15 +18,31 @@ vaults:
 """
 
 
-def test_example_configuration_is_valid() -> None:
-    config = load_config(PROJECT / "config.example.yaml")
+FULL = """\
+recipient: vaultkeeper-example
+socket: {path: /run/example-services/vaultkeeper.sock, group: example-services, activation: systemd}
+grants: {deploy_root: /srv/example/containers, folder: "{deploy_folder}"}
+vaults:
+  - name: vault-example
+    path: /run/maya-auth-vaultkeeper-daemon/vaults/vault-example
+    clone: /srv/example/vaults/vault-example
+refused_labels: [example.refused]
+limits: {request_size_max: 1024, connections_max: 8, caller_connections_max: 2, idle_timeout_s: 5,
+         grants_file_size_max: 2048}
+"""
+
+
+def test_configuration_with_each_key_is_valid() -> None:
+    config = parse_config(FULL)
     assert config.recipient == "vaultkeeper-example"
     assert config.socket == SocketConfig("/run/example-services/vaultkeeper.sock", "example-services",
                                          Activation.SYSTEMD)
     assert config.grants == GrantsLocation("/srv/example/containers", "{deploy_folder}")
     assert config.vaults == (VaultConfig("vault-example", Path("/run/maya-auth-vaultkeeper-daemon/vaults/vault-example"),
                                          Path("/srv/example/vaults/vault-example")),)
-    assert config.limits == Limits() and config.refused_labels == frozenset()
+    assert config.limits == Limits(request_size_max=1024, connections_max=8, caller_connections_max=2,
+                                   idle_timeout_s=5.0, grants_file_size_max=2048)
+    assert config.refused_labels == frozenset({"example.refused"})
 
 
 def test_minimal_configuration_takes_the_defaults() -> None:

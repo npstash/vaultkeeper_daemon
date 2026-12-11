@@ -39,7 +39,8 @@ configure)
     fi
     if [ ! -f "$config" ]; then
         echo "$package: no configuration. The units stay disabled. Do these steps:"
-        echo "  1. Write $config. The example is /usr/share/doc/$package/config.example.yaml."
+        echo "  1. Write $config with the keys of section 8.1 of the design:"
+        echo "     https://github.com/npstash/vaultkeeper_daemon/blob/main/sdd/DESIGN.md#81-configuration"
         echo "  2. Run: sudo $package configure"
     elif ! systemd_runs; then
         echo "$package: systemd does not run. When it runs, run: sudo $package configure"
