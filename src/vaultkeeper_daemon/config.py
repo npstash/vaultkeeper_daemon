@@ -1,4 +1,4 @@
-"""The configuration file of the daemon: YAML with the host values. The format is in README.md."""
+"""The configuration file of the daemon: YAML with the host values."""
 from __future__ import annotations
 
 import dataclasses
