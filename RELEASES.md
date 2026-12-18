@@ -1,17 +1,19 @@
 # Releases
 
-## 0.0.3 — 2026-12-11 — 89683f99c4bd
+## 0.0.3 — 2026-12-11 — 6c985e309542
 
 ### Functional changes
-- The result of `secrets.get` is an object with `url`, `authority_info` and `secrets`.
-- The daemon needs maya-auth 0.0.5. The audit line does not change.
+- The result of `secrets.get` is an object with `url`, `authority_info` and `secrets`. `url` can be null.
+- A client of the daemon needs maya-auth 0.0.5 or later.
+- The daemon needs maya-auth 0.0.5.
+- The apt package does not install `config.example.yaml`. The install message refers to the configuration keys in the design.
 
-## 0.0.2 — 2026-12-10 — c2cf03e6d60d
+## 0.0.2 — 2026-12-10 — d9a17a1961ef
 
 ### Functional changes
-- No change of the behaviour. The daemon needs maya-auth 0.0.2.
+- The daemon needs maya-auth 0.0.2.
 
-## 0.0.1 — 2026-12-10 — d9a17a1961ef
+## 0.0.1 — 2026-12-10 — 9979ccbc24a4
 
 ### Functional changes
 - The daemon gives the secrets of a vault entry through the JSON-RPC method `secrets.get` on a Unix socket.
@@ -23,9 +25,4 @@
 - The daemon writes one audit line for each request, with the reason of a refusal.
 
 ### Quality attributes
-- An ungranted or unknown entry gives the same error and no secret (QAS-001).
-- A caller cannot change its own grants (QAS-003).
-- Only a compose container can call the daemon (QAS-004).
-- A copy of the disk does not decrypt a passphrase (QAS-005).
-- The daemon writes no core dump (QAS-006).
-- A new system in the vault is available without a restart (QAS-007).
+- The daemon meets the scenarios QAS-001 and QAS-003 to QAS-007.
