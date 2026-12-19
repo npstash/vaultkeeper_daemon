@@ -6,10 +6,10 @@ The log of the decisions that change the design. Write one line for each decisio
 
 - 20261124-01 Nestor d58fa602720b Build one project with two host daemons, vaultkeeper and hostops
 - 20261124-02 Nestor d58fa602720b Run each daemon as a host systemd unit, not as a container
-- 20261124-03 Nestor d58fa602720b Serve only the gustaw services agent_broker, claude_server and security_scanner
+- 20261124-03 Nestor d58fa602720b Serve only the gustav services agent_broker, claude_server and security_scanner
 - 20261124-04 Nestor 53d83b28ab0c Implement the daemons in Python and reuse credstore for the vault access
 - 20261124-05 Nestor c73cb944d8c5 Protect against compromised service containers and trust the deployer as root-equivalent
-- 20261125-01 Nestor c73cb944d8c5 Run the gustaw service containers as the system user gustaw
+- 20261125-01 Nestor c73cb944d8c5 Run the gustav service containers as the system user gustav
 - 20261125-02 Nestor c73cb944d8c5 Identify a caller by the compose labels of its container and require a read-only rootfs
 - 20261125-03 Nestor c73cb944d8c5 Keep the approval of host changes in the client, not in hostops
 - 20261125-04 Nestor c73cb944d8c5 Give container events through the hostops operation watch-containers
@@ -21,7 +21,7 @@ The log of the decisions that change the design. Write one line for each decisio
 - 20261125-10 Nestor c73cb944d8c5 Never run a container as root through hostops
 - 20261126-01 Nestor c73cb944d8c5 Apply fixed constraints to each container of run-container, also no host network
 - 20261126-02 Nestor c73cb944d8c5 Grant run-container images by repository and pull a missing image
-- 20261126-03 Nestor c73cb944d8c5 Use one socket for each daemon in /run/gustaw with the group gustaw
+- 20261126-03 Nestor c73cb944d8c5 Use one socket for each daemon in /run/gustav with the group gustav
 - 20261126-04 Nestor c73cb944d8c5 Read the vault clones of the deployer through read-only bind mounts
 - 20261126-05 Nestor c73cb944d8c5 Extend the credstore Store with optional parameters instead of a second implementation
 - 20261126-06 Nestor c73cb944d8c5 Grant credentials for each pair of vault and system
@@ -37,9 +37,9 @@ The log of the decisions that change the design. Write one line for each decisio
 - 20261126-16 Nestor c73cb944d8c5 Install the code into a root-owned folder with install.sh
 - 20261126-17 Nestor c73cb944d8c5 Give vaultkeeper a separate key and passphrase in each vault
 - 20261126-18 Nestor c73cb944d8c5 Migrate one service at a time and unenrol its old clone key after the switch
-- 20261126-19 Nestor c73cb944d8c5 Mount the folder /run/gustaw read-only into the client containers
+- 20261126-19 Nestor c73cb944d8c5 Mount the folder /run/gustav read-only into the client containers
 - 20261126-20 Nestor c73cb944d8c5 Make the daemon sockets with systemd socket units and answer with JSON lines that give the same error for each refusal
-- 20261126-21 Nestor c73cb944d8c5 Refuse run-container mount sources that contain the Docker socket, the containerd socket or /run/gustaw
+- 20261126-21 Nestor c73cb944d8c5 Refuse run-container mount sources that contain the Docker socket, the containerd socket or /run/gustav
 - 20261126-22 Nestor c73cb944d8c5 Name the systemd credential of a vaultkeeper key in its credstore provider line
 - 20261126-23 Nestor c73cb944d8c5 Give only vaultkeeper a configuration file and keep the hostops limits as constants in its code
 - 20261127-01 Nestor b8f05caf7b31 Show vaultkeeper only the deploy root of the deployer under /home, at its real path, with ProtectHome=tmpfs
