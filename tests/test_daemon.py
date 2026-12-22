@@ -31,13 +31,13 @@ def test_server_config_takes_the_values_of_the_configuration() -> None:
     config = parse_config(CONFIG)
     server = server_config(config)
     assert (server.name, server.socket_path, server.grants, server.limits, server.refused_labels) == (
-        "maya-auth-vaultkeeper-daemon", None, config.grants, config.limits, frozenset({"example.created"}))
+        "maya-creds-vaultkeeper-daemon", None, config.grants, config.limits, frozenset({"example.created"}))
     assert server.audit is not None
     bind = parse_config(CONFIG.replace("example-services}", "example-services, activation: bind}"))
     assert server_config(bind).socket_path == "/run/example-services/vaultkeeper.sock"
 
 
-@pytest.mark.forked                  # maya-auth allows one credential store in each process
+@pytest.mark.forked                  # maya-creds allows one credential store in each process
 def test_the_daemon_has_only_secrets_get() -> None:
     config = parse_config(CONFIG)
     methods = daemon_methods(config, vault_secrets_reader(config.vault_paths(), config.recipient))
@@ -60,11 +60,11 @@ def test_bound_socket_gets_the_group_and_mode_0660(tmp_path: Path, monkeypatch: 
 def test_audit_line_has_exactly_the_fields_of_the_daemon() -> None:
     memory = MemoryAudit()
     audit = AuditLine(memory, frozenset({"secrets.get"}))
-    audit.write('AUDIT {"time":"2026-12-09T10:00:00.000000Z","daemon":"maya-auth-vaultkeeper-daemon",'
+    audit.write('AUDIT {"time":"2026-12-09T10:00:00.000000Z","daemon":"maya-creds-vaultkeeper-daemon",'
                 '"op":"secrets.get","caller":{"deploy_folder":"/srv/example/containers/app","service":"app",'
                 '"project":"app","container_id":"' + "c" * 64 + '","image_id":"sha256:1"},'
                 '"details":{"vault":"vault-example","entry_id":"' + "0" * 32 + '","reason":"x"},"result":"refused"}')
-    audit.write('AUDIT {"time":"2026-12-09T10:00:01.000000Z","daemon":"maya-auth-vaultkeeper-daemon",'
+    audit.write('AUDIT {"time":"2026-12-09T10:00:01.000000Z","daemon":"maya-creds-vaultkeeper-daemon",'
                 '"op":"secrets.get","caller":null,"details":{"reason":"the caller is not identified"},'
                 '"result":"refused"}')
     assert memory.lines == [

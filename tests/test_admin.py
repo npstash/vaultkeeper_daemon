@@ -49,8 +49,8 @@ def test_socket_dropin_and_tmpfiles_entry_give_the_host_values() -> None:
         socket_dropin(parse_config(CONFIG.replace("example-services}", "example-services, activation: bind}")))
 
 
-class FakeAuth:
-    """The command auth enrol: writes a key file of mode 0600, the .pub and the .inf; a request or an approval."""
+class FakeCreds:
+    """The command creds enrol: writes a key file of mode 0600, the .pub and the .inf; a request or an approval."""
 
     def __init__(self, code: int = 0, approve: bool = False) -> None:
         self.calls: list[list[str]] = []
@@ -91,10 +91,10 @@ def test_enrol_runs_the_enrol_command_for_each_vault_without_a_key(
         return os.stat_result((result.st_mode, result.st_ino, result.st_dev, result.st_nlink, 0, 0,
                                *tuple(result)[6:]))
     monkeypatch.setattr(Path, "stat", stat_as_root)
-    auth = FakeAuth()
-    steps = enrol(parse_config(enrol_config(tmp_path)), ["auth"], auth)
+    creds = FakeCreds()
+    steps = enrol(parse_config(enrol_config(tmp_path)), ["creds"], creds)
     monkeypatch.undo()
-    assert auth.calls == [["auth", "--vault-home", str(new), "enrol", "vaultkeeper-example",
+    assert creds.calls == [["creds", "--vault-home", str(new), "enrol", "vaultkeeper-example",
                            "--provider", "systemd-creds"]]
     assert (new / "clone.vaultkeeper-example.key").stat().st_mode & 0o777 == 0o644
     assert sorted(name for name, _, _ in chowned) == ["clone.vaultkeeper-example.key", "recipients",
@@ -109,27 +109,27 @@ def test_enrol_runs_the_enrol_command_for_each_vault_without_a_key(
 def test_enrol_with_an_approval_gives_only_the_push(tmp_path: Path) -> None:
     (tmp_path / "vault-example").mkdir()
     (tmp_path / "vault-other").mkdir()
-    steps = enrol(parse_config(enrol_config(tmp_path)), ["auth"], FakeAuth(approve=True))
+    steps = enrol(parse_config(enrol_config(tmp_path)), ["creds"], FakeCreds(approve=True))
     assert len(steps) == 2 and all("approve-enrol" not in step and "commit and push" in step for step in steps)
 
 
 def test_enrol_stops_when_the_enrol_command_fails(tmp_path: Path) -> None:
     (tmp_path / "vault-example").mkdir()
-    with pytest.raises(RuntimeError, match="vault-example: the enrol command of maya-auth failed .exit code 1"):
-        enrol(parse_config(enrol_config(tmp_path)), ["auth"], FakeAuth(code=1))
+    with pytest.raises(RuntimeError, match="vault-example: the enrol command of maya-creds failed .exit code 1"):
+        enrol(parse_config(enrol_config(tmp_path)), ["creds"], FakeCreds(code=1))
 
 
 class FakeHost:
-    """The commands of the host: auth through FakeAuth, systemctl and systemd-tmpfiles with exit code 0."""
+    """The commands of the host: creds through FakeCreds, systemctl and systemd-tmpfiles with exit code 0."""
 
-    def __init__(self, auth: FakeAuth | None = None) -> None:
-        self.auth = auth or FakeAuth()
+    def __init__(self, creds: FakeCreds | None = None) -> None:
+        self.creds = creds or FakeCreds()
         self.commands: list[list[str]] = []
 
     def __call__(self, argv: Sequence[str]) -> tuple[int, str]:
         self.commands.append(list(argv))
-        if argv[0] == "auth":
-            return self.auth(argv)
+        if argv[0] == "creds":
+            return self.creds(argv)
         if argv[:2] == ["systemctl", "is-enabled"]:
             return 0, "enabled\n"
         if argv[:2] == ["systemctl", "is-active"]:
@@ -157,12 +157,12 @@ def test_configure_writes_the_host_files_enrols_and_restarts_the_units(tmp_path:
     assert layout.socket_dropin.read_text() == socket_dropin(config)
     assert layout.service_dropin.read_text() == service_dropin(config)
     assert layout.tmpfiles.read_text() == tmpfiles_entry(config)
-    assert str(layout.service_dropin).endswith("systemd/maya-auth-vaultkeeper-daemon.service.d/host.conf")
+    assert str(layout.service_dropin).endswith("systemd/maya-creds-vaultkeeper-daemon.service.d/host.conf")
     assert [command[:2] for command in commands.commands] == [
-        ["systemd-tmpfiles", "--create"], ["auth", "--vault-home"], ["auth", "--vault-home"],
+        ["systemd-tmpfiles", "--create"], ["creds", "--vault-home"], ["creds", "--vault-home"],
         ["systemctl", "daemon-reload"], ["systemctl", "enable"], ["systemctl", "restart"], ["systemctl", "restart"]]
-    assert commands.commands[-2:] == [["systemctl", "restart", "maya-auth-vaultkeeper-daemon.socket"],
-                                      ["systemctl", "restart", "maya-auth-vaultkeeper-daemon.service"]]
+    assert commands.commands[-2:] == [["systemctl", "restart", "maya-creds-vaultkeeper-daemon.socket"],
+                                      ["systemctl", "restart", "maya-creds-vaultkeeper-daemon.service"]]
     assert len(steps) == 2
     assert (str(tmp_path / "vault-example"), PathKind.FOLDER, False, True) in guard.checks
     assert (str(tmp_path / "vault-example" / "vault.json"), PathKind.FILE, False, False) in guard.checks
@@ -192,8 +192,8 @@ def test_add_vault_and_remove_vault_change_the_configuration(tmp_path: Path) -> 
     tool.add_vault("vault-new", str(root / "vault-new"))
     vaults = load_config(layout.config_file).vaults
     assert [(v.name, str(v.path), str(v.clone)) for v in vaults][-1] == (
-        "vault-new", "/run/maya-auth-vaultkeeper-daemon/vaults/vault-new", str(root / "vault-new"))
-    assert f"BindReadOnlyPaths={root / 'vault-new'}:/run/maya-auth-vaultkeeper-daemon/vaults/vault-new" in \
+        "vault-new", "/run/maya-creds-vaultkeeper-daemon/vaults/vault-new", str(root / "vault-new"))
+    assert f"BindReadOnlyPaths={root / 'vault-new'}:/run/maya-creds-vaultkeeper-daemon/vaults/vault-new" in \
         layout.service_dropin.read_text()
     with pytest.raises(ConfigError, match="configured already"):
         tool.add_vault("vault-new", str(root / "vault-new"))
@@ -219,8 +219,8 @@ def test_status_shows_each_vault_and_the_units(tmp_path: Path, capsys: pytest.Ca
     assert lines[0] == (f"vault vault-example\tmount /run/vk/vault-example\tclone {root / 'vault-example'}\t"
                         "opens no (request)")
     assert lines[1].endswith("opens no (no key)")
-    assert lines[2:] == ["unit maya-auth-vaultkeeper-daemon.socket\tenabled\tactive",
-                         "unit maya-auth-vaultkeeper-daemon.service\tenabled\tactive"]
+    assert lines[2:] == ["unit maya-creds-vaultkeeper-daemon.socket\tenabled\tactive",
+                         "unit maya-creds-vaultkeeper-daemon.service\tenabled\tactive"]
     (root / "vault-example" / "recipients").mkdir()
     (root / "vault-example" / "recipients" / "vaultkeeper-example.master.enc").write_text("x")
     admin.main(["--config", str(layout.config_file), "status"], layout, FakeGuard(), FakeHost())
@@ -235,21 +235,21 @@ def unit(name: str) -> configparser.ConfigParser:
 
 
 def test_service_unit_has_the_hardening() -> None:
-    service = unit("maya-auth-vaultkeeper-daemon.service")["Service"]
+    service = unit("maya-creds-vaultkeeper-daemon.service")["Service"]
     for key, value in {"User": "root", "CapabilityBoundingSet": "", "AmbientCapabilities": "",
                        "NoNewPrivileges": "yes", "ProtectSystem": "strict", "ProtectHome": "tmpfs",
                        "PrivateTmp": "yes", "SystemCallFilter": "@system-service", "IPAddressDeny": "any",
                        "RestrictAddressFamilies": "AF_UNIX", "LimitCORE": "0", "LimitMEMLOCK": "infinity",
                        "MemoryMax": "1G"}.items():
         assert service[key] == value, key
-    assert service["ExecStart"].endswith("main.py serve --config /etc/maya-auth-vaultkeeper-daemon/config.yaml")
+    assert service["ExecStart"].endswith("main.py serve --config /etc/maya-creds-vaultkeeper-daemon/config.yaml")
     for key in ("BindReadOnlyPaths", "LoadCredentialEncrypted"):
         assert key not in service                       # only the host drop-in gives host values
-    assert unit("maya-auth-vaultkeeper-daemon.service")["Unit"]["Requires"] == "maya-auth-vaultkeeper-daemon.socket"
+    assert unit("maya-creds-vaultkeeper-daemon.service")["Unit"]["Requires"] == "maya-creds-vaultkeeper-daemon.socket"
 
 
 def test_socket_unit_has_no_host_values() -> None:
-    socket = unit("maya-auth-vaultkeeper-daemon.socket")["Socket"]
+    socket = unit("maya-creds-vaultkeeper-daemon.socket")["Socket"]
     assert (socket["SocketUser"], socket["SocketMode"], socket["Accept"]) == ("root", "0660", "no")
     assert "ListenStream" not in socket and "SocketGroup" not in socket
 

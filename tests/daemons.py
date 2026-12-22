@@ -21,8 +21,8 @@ from vaultkeeper_daemon.vault_reader import SecretsReader
 from vaults import RECIPIENT, SYSTEMS
 
 SOCKET = "vaultkeeper.sock"     # relative to the working folder: a socket path has at most 107 bytes
-GRANTS_FILE = "maya-auth-vaultkeeper-daemon-grants.yaml"
-OVERRIDE_FILE = "maya-auth-vaultkeeper-daemon-grants.override.yaml"
+GRANTS_FILE = "maya-creds-vaultkeeper-daemon-grants.yaml"
+OVERRIDE_FILE = "maya-creds-vaultkeeper-daemon-grants.override.yaml"
 
 
 def write_grants(folder: Path, base: str | None, override: str | None = None) -> None:
@@ -104,7 +104,7 @@ _readers: dict[str, tuple[DaemonConfig, SecretsReader]] = {}
 
 
 def process_reader(config: DaemonConfig) -> SecretsReader:
-    """The vault reader of the process. maya-auth allows one credential store in each process.
+    """The vault reader of the process. maya-creds allows one credential store in each process.
 
     A test runs in its own process (mark forked). All daemons of one test must have the same vaults and recipient.
     """

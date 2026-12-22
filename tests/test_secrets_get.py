@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from maya_auth import Credential
+from maya_creds import Credential
 from peercred_rpc import Failed, Grants, InvalidGrant, InvalidParams, NotGranted, Params, PathKind
 
 from fakes import FakeContext, FakeGuard

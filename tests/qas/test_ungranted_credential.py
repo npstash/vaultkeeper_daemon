@@ -9,7 +9,7 @@ import pytest
 from daemons import audit_records, caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault
 
-# maya-auth allows one credential store in each process: each test runs in its own process.
+# maya-creds allows one credential store in each process: each test runs in its own process.
 pytestmark = pytest.mark.forked
 
 

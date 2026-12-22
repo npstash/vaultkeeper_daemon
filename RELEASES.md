@@ -1,5 +1,19 @@
 # Releases
 
+## 0.0.4 — 2026-12-22 — c1ac3236200c
+
+### Functional changes
+- The apt package is now `maya-creds-vaultkeeper-daemon`. It replaces `maya-auth-vaultkeeper-daemon`.
+- The admin command is now `maya-creds-vaultkeeper-daemon`.
+- The units are now `maya-creds-vaultkeeper-daemon.socket` and `maya-creds-vaultkeeper-daemon.service`.
+- The configuration file is now `/etc/maya-creds-vaultkeeper-daemon/config.yaml`.
+- The package installs to `/opt/maya-creds-vaultkeeper-daemon`. The mount folder of an added vault is below `/run/maya-creds-vaultkeeper-daemon/vaults/`.
+- The grants files are now `maya-creds-vaultkeeper-daemon-grants.yaml` and `maya-creds-vaultkeeper-daemon-grants.override.yaml`.
+- The `daemon` field of the audit line is now `maya-creds-vaultkeeper-daemon`.
+- The admin command option `--auth-command` is now `--creds-command`. Its default is `creds`.
+- The daemon needs maya-creds 0.0.6. The package depends on the apt package `maya-creds (>= 0.0.6)`.
+- A client of the daemon needs maya-creds 0.0.6 or later.
+
 ## 0.0.3 — 2026-12-11 — 6c985e309542
 
 ### Functional changes

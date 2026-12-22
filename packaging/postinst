@@ -1,8 +1,8 @@
 #!/bin/sh
-# postinst of maya-auth-vaultkeeper-daemon: make the virtual environment, install the pinned requirements,
+# postinst of maya-creds-vaultkeeper-daemon: make the virtual environment, install the pinned requirements,
 # then apply the configuration if it exists. The daemon never starts without a configuration.
 set -e
-package=maya-auth-vaultkeeper-daemon
+package=maya-creds-vaultkeeper-daemon
 opt=/opt/$package
 venv=$opt/.venv
 config=/etc/$package/config.yaml

@@ -24,7 +24,7 @@ socket: {path: /run/example-services/vaultkeeper.sock, group: example-services, 
 grants: {deploy_root: /srv/example/containers, folder: "{deploy_folder}"}
 vaults:
   - name: vault-example
-    path: /run/maya-auth-vaultkeeper-daemon/vaults/vault-example
+    path: /run/maya-creds-vaultkeeper-daemon/vaults/vault-example
     clone: /srv/example/vaults/vault-example
 refused_labels: [example.refused]
 limits: {request_size_max: 1024, connections_max: 8, caller_connections_max: 2, idle_timeout_s: 5,
@@ -38,7 +38,7 @@ def test_configuration_with_each_key_is_valid() -> None:
     assert config.socket == SocketConfig("/run/example-services/vaultkeeper.sock", "example-services",
                                          Activation.SYSTEMD)
     assert config.grants == GrantsLocation("/srv/example/containers", "{deploy_folder}")
-    assert config.vaults == (VaultConfig("vault-example", Path("/run/maya-auth-vaultkeeper-daemon/vaults/vault-example"),
+    assert config.vaults == (VaultConfig("vault-example", Path("/run/maya-creds-vaultkeeper-daemon/vaults/vault-example"),
                                          Path("/srv/example/vaults/vault-example")),)
     assert config.limits == Limits(request_size_max=1024, connections_max=8, caller_connections_max=2,
                                    idle_timeout_s=5.0, grants_file_size_max=2048)

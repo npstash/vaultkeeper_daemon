@@ -1,8 +1,8 @@
 #!/bin/sh
-# prerm of maya-auth-vaultkeeper-daemon: at a removal, stop and disable the units.
+# prerm of maya-creds-vaultkeeper-daemon: at a removal, stop and disable the units.
 # An upgrade keeps the units: the postinst runs configure, and configure restarts them.
 set -e
-package=maya-auth-vaultkeeper-daemon
+package=maya-creds-vaultkeeper-daemon
 
 case "$1" in
 remove)

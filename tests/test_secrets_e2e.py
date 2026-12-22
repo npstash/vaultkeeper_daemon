@@ -1,4 +1,4 @@
-"""secrets.get end to end: the real server of peercred-rpc with a test caller, and a temporary vault of maya-auth."""
+"""secrets.get end to end: the real server of peercred-rpc with a test caller, and a temporary vault of maya-creds."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ from peercred_rpc import ContainerMount
 from daemons import assert_no_names, audit_records, caller_of, running_daemon, write_grants
 from vaults import SYSTEMS, VAULT, make_vault
 
-# maya-auth allows one credential store in each process: each test runs in its own process.
+# maya-creds allows one credential store in each process: each test runs in its own process.
 pytestmark = pytest.mark.forked
 
 GRANTED = "secrets.get:\n  - {vault: vault-example}\n"
