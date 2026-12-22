@@ -1,10 +1,10 @@
-"""Temporary vaults of the tests, made with maya_auth.testing. No keyring, no real vault."""
+"""Temporary vaults of the tests, made with maya_creds.testing. No keyring, no real vault."""
 from __future__ import annotations
 
 import shutil
 from pathlib import Path
 
-from maya_auth.testing import make_vault as make_test_vault
+from maya_creds.testing import make_vault as make_test_vault
 
 RECIPIENT = "vaultkeeper-test"
 VAULT = "vault-example"

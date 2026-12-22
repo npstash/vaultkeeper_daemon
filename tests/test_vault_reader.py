@@ -1,16 +1,16 @@
-"""Component tests of the vault reader with temporary vaults of maya-auth."""
+"""Component tests of the vault reader with temporary vaults of maya-creds."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
 
-from maya_auth import Credential
+from maya_creds import Credential
 
 from vaults import RECIPIENT, SYSTEMS, VAULT, make_vault
 from vaultkeeper_daemon.vault_reader import EntryNotFound, VaultUnavailable, vault_secrets_reader
 
-# maya-auth allows one credential store in each process: each test runs in its own process.
+# maya-creds allows one credential store in each process: each test runs in its own process.
 pytestmark = pytest.mark.forked
 
 

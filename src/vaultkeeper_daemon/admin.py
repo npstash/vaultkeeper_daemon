@@ -1,9 +1,9 @@
 """The admin command of the daemon on a host.
 
-    maya-auth-vaultkeeper-daemon configure
-    maya-auth-vaultkeeper-daemon add-vault NAME CLONE_PATH
-    maya-auth-vaultkeeper-daemon remove-vault NAME
-    maya-auth-vaultkeeper-daemon status
+    maya-creds-vaultkeeper-daemon configure
+    maya-creds-vaultkeeper-daemon add-vault NAME CLONE_PATH
+    maya-creds-vaultkeeper-daemon remove-vault NAME
+    maya-creds-vaultkeeper-daemon status
 
 The package starts it as `main.py admin ...`. configure, add-vault and remove-vault need root: they write into
 /etc, enrol the daemon with the systemd-creds provider and restart the units.
@@ -26,8 +26,8 @@ from vaultkeeper_daemon.constants import (CONFIG_FILE, CREDENTIAL_PREFIX, DROPIN
                                           ENROL_PROVIDER, PACKAGE, SERVICE_UNIT, SOCKET_UNIT, TMPFILES_FOLDER,
                                           UNITS_FOLDER, VAULT_MOUNT_ROOT)
 
-HEADER = "# Written by the command maya-auth-vaultkeeper-daemon from its configuration. Do not edit it."
-CONFIG_HEADER = "# Configuration of the credential daemon. The command maya-auth-vaultkeeper-daemon rewrote it.\n"
+HEADER = "# Written by the command maya-creds-vaultkeeper-daemon from its configuration. Do not edit it."
+CONFIG_HEADER = "# Configuration of the credential daemon. The command maya-creds-vaultkeeper-daemon rewrote it.\n"
 KEY_MODE = 0o644        # a root process without capabilities reads the key file only through the mode bits for others
 
 CommandRunner = Callable[[Sequence[str]], tuple[int, str]]
@@ -108,8 +108,8 @@ def _fingerprint(output: str) -> str:
     return "unknown"
 
 
-def enrol(config: DaemonConfig, auth_command: Sequence[str], run: CommandRunner = run_command) -> list[str]:
-    """Enrol the daemon in each vault that has no key of it, with the enrol command of maya-auth.
+def enrol(config: DaemonConfig, creds_command: Sequence[str], run: CommandRunner = run_command) -> list[str]:
+    """Enrol the daemon in each vault that has no key of it, with the enrol command of maya-creds.
 
     The command stores the key passphrase in the systemd credential of the recipient, or reuses it.
     Give the next steps for the deployer. The command and this function print no secret.
@@ -122,11 +122,11 @@ def enrol(config: DaemonConfig, auth_command: Sequence[str], run: CommandRunner 
         if key.exists():
             print(f"{vault.name}: the daemon has a key already ({key.name})")
             continue
-        code, output = run([*auth_command, "--vault-home", str(home), "enrol", recipient,
+        code, output = run([*creds_command, "--vault-home", str(home), "enrol", recipient,
                             "--provider", ENROL_PROVIDER])
         sys.stdout.write(output)
         if code != 0 or not key.is_file():
-            raise RuntimeError(f"{vault.name}: the enrol command of maya-auth failed (exit code {code})")
+            raise RuntimeError(f"{vault.name}: the enrol command of maya-creds failed (exit code {code})")
         key.chmod(KEY_MODE)
         recipients = home / "recipients"
         _give_to_owner(home, [key, recipients, *(recipients / f"{recipient}{ext}"
@@ -139,7 +139,7 @@ def enrol(config: DaemonConfig, auth_command: Sequence[str], run: CommandRunner 
             steps.append(f"{vault.name}: commit and push {recipients} in {home}")
         else:
             steps.append(f"{vault.name}: commit and push {recipients / (recipient + '.pub')} and {recipient}.inf in "
-                         f"{home}, then approve the request in another clone (auth approve-enrol {recipient}); "
+                         f"{home}, then approve the request in another clone (creds approve-enrol {recipient}); "
                          f"compare the fingerprint {fingerprint}")
     return steps
 
@@ -190,11 +190,11 @@ class Admin:
     """The verbs of the admin command."""
 
     def __init__(self, layout: HostLayout, guard: PathGuard, run: CommandRunner = run_command,
-                 auth_command: Sequence[str] = ("auth",)) -> None:
+                 creds_command: Sequence[str] = ("creds",)) -> None:
         self._layout = layout
         self._guard = guard
         self._run = run
-        self._auth = tuple(auth_command)
+        self._creds = tuple(creds_command)
 
     def _systemctl(self, *args: str) -> None:
         code, output = self._run(["systemctl", *args])
@@ -221,7 +221,7 @@ class Admin:
         sys.stdout.write(output)
         if code != 0:
             raise RuntimeError(f"systemd-tmpfiles failed (exit code {code})")
-        steps = enrol(config, self._auth, self._run)      # before the start: the unit loads the credential
+        steps = enrol(config, self._creds, self._run)      # before the start: the unit loads the credential
         self._systemctl("daemon-reload")
         self._systemctl("enable", SOCKET_UNIT, SERVICE_UNIT)
         self._systemctl("restart", SOCKET_UNIT)
@@ -286,7 +286,7 @@ def main(argv: list[str], layout: HostLayout | None = None, guard: PathGuard | N
          run: CommandRunner = run_command) -> int:
     parser = argparse.ArgumentParser(prog=PACKAGE, description="Configure the credential daemon on this host.")
     parser.add_argument("--config", type=Path, default=None, help=f"the configuration file; default: {CONFIG_FILE}")
-    parser.add_argument("--auth-command", default="auth", help="the command auth of maya-auth; default: auth")
+    parser.add_argument("--creds-command", default="creds", help="the command creds of maya-creds; default: creds")
     verbs = parser.add_subparsers(dest="verb", required=True)
     verbs.add_parser("configure", help="check the configuration, write the host files, enrol, restart the units")
     add = verbs.add_parser("add-vault", help="add a vault to the configuration, then configure")
@@ -299,7 +299,7 @@ def main(argv: list[str], layout: HostLayout | None = None, guard: PathGuard | N
     layout = layout or HostLayout()
     if args.config is not None:
         layout = HostLayout(args.config, layout.units_folder, layout.tmpfiles_folder)
-    admin = Admin(layout, guard or docker_path_guard(), run, [args.auth_command])
+    admin = Admin(layout, guard or docker_path_guard(), run, [args.creds_command])
     try:
         if args.verb == "status":
             for line in admin.status():

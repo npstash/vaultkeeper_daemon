@@ -1,11 +1,11 @@
-"""Vault reader: one system of a configured vault, through the credential store of maya-auth."""
+"""Vault reader: one system of a configured vault, through the credential store of maya-creds."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from pathlib import Path
 
-from maya_auth import (Credential, CredentialStore, CredentialStoreError, CredentialStoreFactory, MissKind,
+from maya_creds import (Credential, CredentialStore, CredentialStoreError, CredentialStoreFactory, MissKind,
                        SecretNotFoundError, VaultHome)
 
 
@@ -14,7 +14,7 @@ class EntryNotFound(Exception):
 
 
 class VaultUnavailable(Exception):
-    """The vault does not open. The message is a fixed text: no system name and no text of maya-auth."""
+    """The vault does not open. The message is a fixed text: no system name and no text of maya-creds."""
 
 
 class SecretsReader(ABC):

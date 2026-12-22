@@ -1,15 +1,15 @@
 # The credential daemon: root without capabilities. It reads the Docker API, the read-only vault clones and the
-# grants files. The host drop-in maya-auth-vaultkeeper-daemon.service.d/host.conf gives BindReadOnlyPaths= of each
+# grants files. The host drop-in maya-creds-vaultkeeper-daemon.service.d/host.conf gives BindReadOnlyPaths= of each
 # vault clone, one LoadCredentialEncrypted= of the recipient, and BindReadOnlyPaths= of the deploy root.
 [Unit]
-Description=Credential daemon of maya-auth: vault secrets for service containers
-Requires=maya-auth-vaultkeeper-daemon.socket
-After=maya-auth-vaultkeeper-daemon.socket docker.service
+Description=Credential daemon of maya-creds: vault secrets for service containers
+Requires=maya-creds-vaultkeeper-daemon.socket
+After=maya-creds-vaultkeeper-daemon.socket docker.service
 
 [Service]
 Type=simple
 User=root
-ExecStart=/opt/maya-auth-vaultkeeper-daemon/.venv/bin/python /opt/maya-auth-vaultkeeper-daemon/src/main.py serve --config /etc/maya-auth-vaultkeeper-daemon/config.yaml
+ExecStart=/opt/maya-creds-vaultkeeper-daemon/.venv/bin/python /opt/maya-creds-vaultkeeper-daemon/src/main.py serve --config /etc/maya-creds-vaultkeeper-daemon/config.yaml
 Restart=on-failure
 RestartSec=5s
 Environment=PYTHONDONTWRITEBYTECODE=1

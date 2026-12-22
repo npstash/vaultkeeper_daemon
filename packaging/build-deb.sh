@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the apt package maya-auth-vaultkeeper-daemon_<VERSION>_all.deb. Root is not necessary.
+# Build the apt package maya-creds-vaultkeeper-daemon_<VERSION>_all.deb. Root is not necessary.
 #   packaging/build-deb.sh [OUT_DIR]     OUT_DIR: default dist/ of the project
 # The staging tree is in .local_assets/deb/. dpkg-deb gives each file to root.
 set -euo pipefail
-package=maya-auth-vaultkeeper-daemon
+package=maya-creds-vaultkeeper-daemon
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project="$(dirname "$here")"
 version="$(tr -d '[:space:]' < "$here/VERSION")"
