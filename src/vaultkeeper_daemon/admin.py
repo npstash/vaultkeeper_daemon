@@ -228,14 +228,16 @@ class Admin:
         self._systemctl("restart", SERVICE_UNIT)
         return steps
 
-    def _document(self) -> dict[str, object]:
+    def _document(self) -> tuple[dict[str, object], list[object]]:
+        """The configuration as a document, and the list of the vaults of that document."""
         try:
             document: object = yaml.safe_load(self._layout.config_file.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as exc:
             raise ConfigError(f"the configuration {self._layout.config_file} cannot be read: {exc}") from None
-        if not isinstance(document, dict) or not isinstance(document.get("vaults"), list):
+        vaults: object = document.get("vaults") if isinstance(document, dict) else None
+        if not isinstance(document, dict) or not isinstance(vaults, list):
             raise ConfigError("the configuration has no list vaults")
-        return {str(key): value for key, value in document.items()}
+        return {str(key): value for key, value in document.items()}, vaults
 
     def _replace_config(self, document: dict[str, object]) -> None:
         text = CONFIG_HEADER + yaml.safe_dump(document, sort_keys=False, default_flow_style=False)
@@ -244,10 +246,7 @@ class Admin:
 
     def add_vault(self, name: str, clone: str) -> list[str]:
         """Add the vault with its clone of the host to the configuration, then configure."""
-        document = self._document()
-        vaults = document["vaults"]
-        if not isinstance(vaults, list):
-            raise ConfigError("the configuration has no list vaults")
+        document, vaults = self._document()
         if any(isinstance(item, dict) and item.get("name") == name for item in vaults):
             raise ConfigError(f"the vault {name} is configured already")
         vaults.append({"name": name, "path": str(VAULT_MOUNT_ROOT / name), "clone": clone})
@@ -256,10 +255,7 @@ class Admin:
 
     def remove_vault(self, name: str) -> list[str]:
         """Remove the vault from the configuration, then configure. The vault clone does not change."""
-        document = self._document()
-        vaults = document["vaults"]
-        if not isinstance(vaults, list):
-            raise ConfigError("the configuration has no list vaults")
+        document, vaults = self._document()
         kept = [item for item in vaults if not (isinstance(item, dict) and item.get("name") == name)]
         if len(kept) == len(vaults):
             raise ConfigError(f"the vault {name} is not configured")

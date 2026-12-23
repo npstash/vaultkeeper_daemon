@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import pytest
 
-from maya_creds import Credential
+from maya_creds import Credential, CredentialStore, CredentialStoreError
 
 from vaults import RECIPIENT, SYSTEMS, VAULT, make_vault
-from vaultkeeper_daemon.vault_reader import EntryNotFound, VaultUnavailable, vault_secrets_reader
+from vaultkeeper_daemon.vault_reader import EntryNotFound, VaultSecretsReader, VaultUnavailable, vault_secrets_reader
 
 # maya-creds allows one credential store in each process: each test runs in its own process.
 pytestmark = pytest.mark.forked
@@ -65,3 +66,12 @@ def test_entry_id_only_for_a_vault_that_opens(tmp_path: Path) -> None:
     assert reader.entry_id(vault="vault-other", entry="Example API 01") is None
     with pytest.raises(VaultUnavailable):
         reader.read("vault-locked", "Example API 01")
+
+
+def test_store_failure_does_not_open_and_gives_no_text_of_the_store(tmp_path: Path) -> None:
+    store = create_autospec(spec=CredentialStore, instance=True)
+    store.get_credential.side_effect = CredentialStoreError("the store failed for Example API 01")
+    reader = VaultSecretsReader(vaults={VAULT: tmp_path}, store=store)
+    with pytest.raises(VaultUnavailable) as error:
+        reader.read(vault=VAULT, entry="Example API 01")
+    assert str(error.value) == "the credential store failed: CredentialStoreError"
