@@ -1,0 +1,5 @@
+# Coverage settings of run.sh test.
+[run]
+# A forked test ends its process with os._exit: this patch saves the coverage data of that process.
+patch = _exit
+parallel = True

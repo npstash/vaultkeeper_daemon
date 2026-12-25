@@ -16,6 +16,12 @@ fi
 if [[ "${1:-}" == "test" ]]; then
     shift
     "$dir/.venv/bin/python" -m pip install --quiet -r "$dir/requirements-dev.txt"
-    exec "$dir/.venv/bin/python" -m pytest "$dir/tests" "$@"
+    # Line coverage of src/ with pytest-cov (in requirements-dev.txt). The data file and the reports stay
+    # in .local_assets/coverage/: html/index.html and coverage.json.
+    cov="$dir/.local_assets/coverage"
+    mkdir -p "$cov"
+    export COVERAGE_FILE="$cov/.coverage"
+    exec "$dir/.venv/bin/python" -m pytest "$dir/tests" --cov="$dir/src" --cov-config="$dir/.coveragerc" --cov-report=term \
+        --cov-report="html:$cov/html" --cov-report="json:$cov/coverage.json" "$@"
 fi
 exec "$dir/.venv/bin/python" "$dir/src/main.py" "$@"

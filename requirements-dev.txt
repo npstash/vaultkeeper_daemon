@@ -2,5 +2,7 @@
 pytest==9.1.1
 # Runs each test that makes a credential store in its own process: maya-creds allows one store in each process.
 pytest-forked==1.6.0
+# Measures the line coverage of the tests.
+pytest-cov==7.0.0
 mypy>=1.10,<2
 types-PyYAML==6.0.12.20250915

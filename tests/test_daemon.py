@@ -80,6 +80,15 @@ def test_audit_line_has_exactly_the_fields_of_the_daemon() -> None:
     assert '"function":"?"' in memory.lines[-1] and "Example" not in memory.lines[-1]
 
 
+def test_server_line_that_is_not_json_gives_a_line_with_empty_fields() -> None:
+    memory = MemoryAudit()
+    audit = AuditLine(sink=memory, functions=frozenset({"secrets.get"}))
+    audit.write(line="AUDIT Example API 01 is not JSON")
+    audit.write(line='AUDIT ["Example API 01"]')
+    empty = 'AUDIT {"time":"","vault":"","function":"?","entry_id":"","caller":"","result":"","reason":""}'
+    assert memory.lines == [empty, empty]
+
+
 def test_reason_loses_the_free_text_of_the_client_and_of_a_grants_file() -> None:
     assert safe_reason("unknown params: Example API 01, token") == "unknown params"
     assert safe_reason("unknown members: Example API 01") == "unknown members"
