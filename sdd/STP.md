@@ -1,7 +1,7 @@
 # Software Test Plan (STP) — vaultkeeper_daemon
 
 The unit tests use the test doubles of `tests/fakes.py`: an audit sink in memory, a path guard and a call context
-of peercred-rpc. One unit test of the vault reader uses a mock of the credential store of maya-creds. The integration tests and the QAS tests use `tests/daemons.py`: the real server of peercred-rpc with
+of peercred-rpc. The integration tests and the QAS tests use `tests/daemons.py`: the real server of peercred-rpc with
 a test caller and test container mounts (`ServerBuilder.with_test_caller`), and a client of the protocol. They make
 temporary vaults with `tests/vaults.py`, through `maya_creds.testing`, in `.local_assets/`. No test needs Docker, a TPM
 or root.
