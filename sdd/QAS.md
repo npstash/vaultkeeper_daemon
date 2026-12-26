@@ -4,13 +4,6 @@
 
 ## Terms
 
-- **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
-- **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
-- **Caller:** the process that connects to the socket of the daemon and sends a request.
-- **Deployer:** the person or the agent that writes the configuration and the grants files, runs the install steps and approves the enrolment of the daemon in each vault.
-- **Vault clone:** a git repository of the host that holds one encrypted vault and the encrypted clone key of the daemon.
-- **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
-- **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
 - **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
 
 ---

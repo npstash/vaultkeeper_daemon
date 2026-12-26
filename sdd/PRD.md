@@ -1,16 +1,21 @@
 # Product Requirements Document (PRD) — vaultkeeper_daemon
 
-**SDD template version:** 2
+**SDD template version:** 2/Service
 
 ## Terms
 
 - **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
+- **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
 - **Service container:** a container of a compose project that is a client of the credential store of maya-creds.
+- **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
 - **Caller:** the process that connects to the socket of the daemon and sends a request.
 - **Deployer:** the person or the agent that writes the configuration and the grants files, runs the install steps and approves the enrolment of the daemon in each vault.
 - **Admin command:** the command `maya-creds-vaultkeeper-daemon` of the package. It applies the configuration to the host and enrols the daemon in each vault.
 - **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
+- **Grants file:** the file `maya-creds-vaultkeeper-daemon-grants.yaml` or `maya-creds-vaultkeeper-daemon-grants.override.yaml` in the grants folder of a caller. It holds the grants of the caller.
+- **Grants folder:** the folder that holds the grants files of a caller. The default is the compose working folder of the caller container.
 - **Vault clone:** a git repository of the host that holds one encrypted vault and the encrypted clone key of the daemon.
+- **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
 - **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
 - **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
 
