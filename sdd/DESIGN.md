@@ -640,10 +640,10 @@ The target host needs Ubuntu 24.04 or 26.04 with systemd, Docker Engine and a TP
 
 ## 10. Open issues
 
-- **DESIGN-OI-01** — Verify after the installation: the daemon with `ProtectHome=tmpfs` reads the grants files through
-  the bind of the deploy root.
-- **DESIGN-OI-02** — Verify after the installation: the memory of the daemon stays below `DAEMON_MEMORY_MAX` (1 GiB)
-  with `CONNECTIONS_MAX` (64) connections.
+- **DESIGN-OI-01** — [#13](https://github.com/npstash/vaultkeeper_daemon/issues/13): verify after the installation that the
+  daemon with `ProtectHome=tmpfs` reads the grants files through the bind of the deploy root.
+- **DESIGN-OI-02** — [#14](https://github.com/npstash/vaultkeeper_daemon/issues/14): verify after the installation that the
+  memory of the daemon stays below `DAEMON_MEMORY_MAX` (1 GiB) with `CONNECTIONS_MAX` (64) connections.
 
 ## 11. Default values
 

@@ -18,6 +18,7 @@ None.
 | DESIGN 6.2 | Daemon | Vault reader | `src/vaultkeeper_daemon/vault_reader.py` |
 | DESIGN 6.2 | Daemon | Audit line | `src/vaultkeeper_daemon/audit.py` |
 | DESIGN 8.1 | Daemon | — | `src/vaultkeeper_daemon/config.py` |
+| DESIGN 8.1 | Daemon | — | `src/vaultkeeper_daemon/daemon.py` |
 | DESIGN 8.1 | Admin command | — | `src/vaultkeeper_daemon/admin.py` |
 | DESIGN 8.2 | Daemon | Server | — |
 | DESIGN 8.2 | Daemon | Credential handler | `src/vaultkeeper_daemon/secrets_get.py` |
