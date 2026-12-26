@@ -6,15 +6,10 @@
 
 - **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
 - **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
-- **Service container:** a container of a compose project that is a client of the credential store of maya-creds.
 - **Caller:** the process that connects to the socket of the daemon and sends a request.
-- **Deployer:** the person or the agent that writes the configuration and the grants files, runs the install steps and approves the enrolment of the daemon in each vault.
-- **Admin command:** the command `maya-creds-vaultkeeper-daemon` of the package. It applies the configuration to the host and enrols the daemon in each vault.
 - **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
-- **Grants file:** the file `maya-creds-vaultkeeper-daemon-grants.yaml` or `maya-creds-vaultkeeper-daemon-grants.override.yaml` in the grants folder of a caller. It holds the grants of the caller.
 - **Grants folder:** the folder that holds the grants files of a caller. The default is the compose working folder of the caller container.
 - **Deploy root:** the folder that holds each grants folder.
-- **Vault clone:** a git repository of the host that holds one encrypted vault and the encrypted clone key of the daemon.
 - **Vault home:** the folder where the daemon reads a vault clone.
 - **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
 - **Recipient:** the name of the clone key of the daemon. It is the same in each vault.
@@ -22,7 +17,7 @@
 - **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
 - **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
 - **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
-- **Entry ID:** the ID of a system in a vault, from the credential store. It does not show the system name.
+- **Entry ID:** a keyed hash of the name of a system, which the credential store computes with a key of the vault. It does not show the name.
 - **Path guard:** the check of a path by peercred-rpc: its kind, its owner, its write bits and the writable container mounts of it and of its parents.
 - **Audit line:** one line `AUDIT <JSON object>` that the daemon writes for each request.
 

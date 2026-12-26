@@ -20,7 +20,7 @@
 - **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
 - **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
 - **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
-- **Entry ID:** the ID of a system in a vault, from the credential store. It does not show the system name.
+- **Entry ID:** a keyed hash of the name of a system, which the credential store computes with a key of the vault. It does not show the name.
 - **Path guard:** the check of a path by peercred-rpc: its kind, its owner, its write bits and the writable container mounts of it and of its parents.
 - **Audit line:** one line `AUDIT <JSON object>` that the daemon writes for each request.
 
@@ -30,7 +30,7 @@
 except the install test of the package. `.venv/bin/python -m pytest` runs the same tests without the coverage. The
 install test runs only in the release workflow, for a release tag. A person does the manual tests on the target host.
 
-No automatic test needs Docker, a TPM, root or the target host. Thus no test has the mark `target`.
+No automatic test needs Docker, a TPM, root or the target host.
 
 | Test double | File | Stands for |
 | --- | --- | --- |
@@ -42,9 +42,9 @@ No automatic test needs Docker, a TPM, root or the target host. Thus no test has
 | Fake command `creds` | `tests/test_admin.py` | The enrol command of maya-creds. It writes the key file and the files of the enrolment request |
 | Fake host commands | `tests/test_admin.py` | `systemctl` and `systemd-tmpfiles` of the host |
 | Test caller and test container mounts | `tests/daemons.py` | The caller that the kernel and the Docker Engine give, and the mounts of the containers. The test server of peercred-rpc takes them |
-| Client of the protocol | `tests/daemons.py` | A service container: it sends JSON-RPC requests through the socket |
+| Client of the protocol | `tests/daemons.py` | A client of the daemon: it sends JSON-RPC requests through the socket |
 
-The integration tests and the QAS tests use the real server of peercred-rpc and the real credential store of maya-creds.
+The integration tests and the QAS tests use the real credential store of maya-creds. The tests with a daemon use also the real server of peercred-rpc.
 
 | Mark | Meaning |
 | --- | --- |
