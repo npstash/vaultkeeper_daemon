@@ -1,4 +1,4 @@
-"""QAS-003: a change of the own grants. A grants folder or file that another user or a container can change, or a
+"""A change of the own grants. A grants folder or file that another user or a container can change, or a
 vault clone that a container can write, refuses each request."""
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""QAS-007: a vault update. The daemon uses the new vault files without a restart."""
+"""A vault update. The daemon uses the new vault files without a restart."""
 from __future__ import annotations
 
 from pathlib import Path

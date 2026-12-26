@@ -1,4 +1,4 @@
-"""QAS-001: an ungranted credential. The daemon with a temporary vault and a test caller."""
+"""An ungranted credential. The daemon with a temporary vault and a test caller."""
 from __future__ import annotations
 
 import json
