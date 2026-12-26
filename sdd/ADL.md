@@ -74,3 +74,4 @@
 - 20261211-01 Nestor 6c985e309542 The result of secrets.get is an object with url (or null), authority_info and secrets, from the Credential of the credential store; the audit line stays the same
 - 20261222-01 Nestor c1ac3236200c The daemon name is maya-creds-vaultkeeper-daemon (package, units, admin command, /etc, /opt and /run paths, audit field); the grants files are maya-creds-vaultkeeper-daemon-grants.yaml and maya-creds-vaultkeeper-daemon-grants.override.yaml; no old name is accepted
 - 20261222-02 Nestor c1ac3236200c The daemon uses the library maya_creds and the command creds of maya-creds; the admin command option --auth-command is --creds-command with the default creds
+- 20261226-01 Nestor 0243158d5ab1 maya-creds, the former maya-auth, defines the credential store, and each JSON-RPC daemon, e.g. the credential daemon and hostops, has its own repository and package
