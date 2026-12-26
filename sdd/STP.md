@@ -2,6 +2,66 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
+- **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
+- **Caller:** the process that connects to the socket of the daemon and sends a request.
+- **Admin command:** the command `maya-creds-vaultkeeper-daemon` of the package. It applies the configuration to the host and enrols the daemon in each vault.
+- **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
+- **Grants file:** the file `maya-creds-vaultkeeper-daemon-grants.yaml` or `maya-creds-vaultkeeper-daemon-grants.override.yaml` in the grants folder of a caller. It holds the grants of the caller.
+- **Grants folder:** the folder that holds the grants files of a caller. The default is the compose working folder of the caller container.
+- **Deploy root:** the folder that holds each grants folder.
+- **Vault clone:** a git repository of the host that holds one encrypted vault and the encrypted clone key of the daemon.
+- **Vault home:** the folder where the daemon reads a vault clone.
+- **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
+- **Recipient:** the name of the clone key of the daemon. It is the same in each vault.
+- **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
+- **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
+- **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
+- **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
+- **Entry ID:** a keyed hash of the name of a system, which the credential store computes with a key of the vault. It does not show the name.
+- **Path guard:** the check of a path by peercred-rpc: its kind, its owner, its write bits and the writable container mounts of it and of its parents.
+- **Audit line:** one line `AUDIT <JSON object>` that the daemon writes for each request.
+
+## Test environment
+
+`./run.sh test` makes the virtual environment `.venv/`, installs the test dependencies and runs each automatic test
+except the install test of the package. `.venv/bin/python -m pytest` runs the same tests without the coverage. The
+install test runs only in the release workflow, for a release tag. A person does the manual tests on the target host.
+
+No automatic test needs Docker, a TPM, root or the target host.
+
+| Test double | File | Stands for |
+| --- | --- | --- |
+| Audit sink in memory | `tests/fakes.py` | The output of the audit lines to journald. It keeps the lines for the test |
+| Fake path guard | `tests/fakes.py` | The path guard. It keeps each checked path and refuses the paths that the test gives |
+| Fake call context | `tests/fakes.py` | One request of the server of peercred-rpc, with a fixed caller and fixed grants |
+| Fake vault reader | `tests/test_secrets_get.py` | The vault reader, with one vault with one system, or a vault that does not open |
+| Mock of the credential store | `tests/test_vault_reader.py` | The credential store. The test makes it from the real class of maya-creds |
+| Fake command `creds` | `tests/test_admin.py` | The enrol command of maya-creds. It writes the key file and the files of the enrolment request |
+| Fake host commands | `tests/test_admin.py` | `systemctl` and `systemd-tmpfiles` of the host |
+| Test caller and test container mounts | `tests/daemons.py` | The caller that the kernel and the Docker Engine give, and the mounts of the containers. The test server of peercred-rpc takes them |
+| Client of the protocol | `tests/daemons.py` | A client of the daemon: it sends JSON-RPC requests through the socket |
+
+The integration tests and the QAS tests use the real credential store of maya-creds. The tests with a daemon use also the real server of peercred-rpc.
+
+| Mark | Meaning |
+| --- | --- |
+| `forked` | The test runs in its own process, with pytest-forked. maya-creds allows one credential store in each process: each test that makes a vault reader has this mark. All daemons of one test use the same vault reader |
+
+Test data: the tests make each vault, each grants file and each configuration themselves. `tests/vaults.py` makes
+temporary vaults through `maya_creds.testing`, with a clone key that has no key passphrase and with the systems
+`Example API 01` and `Example DB 01`. Each name and each value is an example. The tests use no data of another source,
+no keyring and no real vault.
+
+Isolation:
+
+- Each test writes only into its temporary folder in `.local_assets/pytest/`. The package test builds the package there.
+- A test with a daemon changes the working folder to its temporary folder. The socket is in that folder.
+- The tests use only Unix sockets. No test uses the network.
+- The caches of pytest and of mypy and the coverage report are in `.local_assets/`.
+
 ## 1. Unit tests
 
 | Test | Description | Verifies |
@@ -39,6 +99,14 @@
 
 ## 2. Component tests
 
+None.
+
+## 3. Functional tests
+
+None.
+
+## 4. Integration tests
+
 | Test | Description | Verifies |
 | --- | --- | --- |
 | `tests/test_vault_reader.py::test_reads_each_secret_of_a_system` | Reads a system of a temporary vault through the credential store of maya-creds. Expects a `Credential` with each secret, the url `None` and no authority information. Expects `EntryNotFound` without the system name for an unknown system, and `EntryNotFound` for a vault that is not configured. | Vault reader |
@@ -59,14 +127,6 @@
 | `tests/test_grants_tamper.py::test_grants_that_another_user_can_change_refuse_each_request` | Sends a granted request, then makes the grants folder writable for others, a grants file writable for others, the override file writable for others, or the grants file a link. Expects the secrets before the change and `-32001` for each request after the change. | `secrets.get` |
 | `tests/test_grants_tamper.py::test_writable_container_mounts_refuse_each_request` | Gives the test host a container with a writable mount of the grants folder, the deploy root, each grants file, the vault home and the parent of the vault home, one at a time. Sends three granted requests for each. Expects `-32001` for each and 0 allowed requests. | `secrets.get` |
 
-## 3. Functional tests
-
-None.
-
-## 4. Integration tests
-
-None.
-
 ## 5. QAS tests
 
 | Test | Description | Verifies |
@@ -86,15 +146,15 @@ None.
 
 | Test | Description | Verifies |
 | --- | --- | --- |
-| `tests/test_types.py::test_mypy_strict` | Static type check of `src/`, `tests/` and `conftest.py` with mypy in strict mode. No explicit `Any`. | — |
-| `tests/test_types.py::test_no_explicit_any` | Reads each Python file of the project. Expects no name token `Any`. | — |
+| `tests/test_types.py::test_mypy_strict` | Static type check of `src/`, `tests/` and `conftest.py` with mypy in strict mode. No explicit `Any`. | `none` |
+| `tests/test_types.py::test_no_explicit_any` | Reads each Python file of the project. Expects no name token `Any`. | `none` |
 | `tests/test_package.py::test_control_fields` | Builds the package with `packaging/build-deb.sh` into a temporary folder in `.local_assets/`. Expects the file name with the version of `packaging/VERSION`, the package name, the version, the architecture `all`, the maintainer, the dependencies `python3 (>= 3.12)`, `python3 (<< 3.15)`, `python3-venv`, `maya-creds (>= 0.0.6)` and `systemd` in this order, the recommendation `libtss2-rc0t64` and an installed size. | `DESIGN 9.5` |
 | `tests/test_package.py::test_files_modes_and_owners` | Reads the file list of the package. Expects exactly the code, `requirements.txt`, the two units in `/usr/lib/systemd/system/`, the admin command and the copyright file, and no link. Expects owner and group root for each entry, mode `0755` for each folder and the admin command, and mode `0644` for each other file. | `DESIGN 9.5` |
 | `tests/test_package.py::test_shipped_files_are_the_files_of_the_project` | Compares `requirements.txt`, `src/main.py` and the two units of the package with the files of the project. Expects equal content. | `DESIGN 9.5` |
 | `tests/test_package.py::test_wrapper_starts_the_admin_command_with_the_python_of_the_package` | Reads the admin command of the package. Expects a `sh` script with one command: `src/main.py admin` with each argument, through the Python of the virtual environment with `-B`. | `DESIGN 9.5` |
 | `tests/test_package.py::test_maintainer_scripts` | Extracts the control archive. Expects `postinst`, `prerm` and `postrm` with mode `0755`, a `sh` script line and a valid syntax. Expects the pip install with `--no-input --disable-pip-version-check` and the check for a running systemd in `postinst`. | `DESIGN 9.5` |
 | `.github/workflows/release.yml`, job `install-test` | Runs for a release tag in an `ubuntu:24.04` and an `ubuntu:26.04` container without a running systemd. Installs the `maya-creds` package of its latest GitHub release, then the package with its recommendations. Expects a successful installation. Runs the admin command with `--help`. Expects exit code 0. Runs `status` without a configuration. Expects exit code 1, the error line of the missing configuration and no traceback. Expects that the virtual environment imports maya-creds, peercred-rpc, PyYAML and docker, that `libtss2-rc0t64` is installed, and no bytecode cache in `src/`. Purges the package. Expects no folder `/opt/maya-creds-vaultkeeper-daemon`. | `DESIGN 9.5` |
-| `tests/test_admin.py::test_files_have_no_host_names` | Reads the README, `run.sh`, the SDD documents except the ADL, the code, the tests and the units. Expects no word of a list of forbidden names, given as SHA-256 hashes, and no private LAN address. | — |
+| `tests/test_admin.py::test_files_have_no_host_names` | Reads the README, `run.sh`, the SDD documents except the ADL, the code, the tests and the units. Expects no word of a list of forbidden names, given as SHA-256 hashes, and no private LAN address. | `none` |
 
 ## 8. Open issues
 

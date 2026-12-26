@@ -2,6 +2,25 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
+- **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
+- **Caller:** the process that connects to the socket of the daemon and sends a request.
+- **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
+- **Grants folder:** the folder that holds the grants files of a caller. The default is the compose working folder of the caller container.
+- **Deploy root:** the folder that holds each grants folder.
+- **Vault home:** the folder where the daemon reads a vault clone.
+- **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
+- **Recipient:** the name of the clone key of the daemon. It is the same in each vault.
+- **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
+- **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
+- **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
+- **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
+- **Entry ID:** a keyed hash of the name of a system, which the credential store computes with a key of the vault. It does not show the name.
+- **Path guard:** the check of a path by peercred-rpc: its kind, its owner, its write bits and the writable container mounts of it and of its parents.
+- **Audit line:** one line `AUDIT <JSON object>` that the daemon writes for each request.
+
 ## 1. Constraints
 
 ### 1.1 Design constraints
@@ -267,7 +286,7 @@ flowchart TD
 4. The handler gets the entry ID of (vault, entry) from the credential store, before the grant check. The ID is
    empty if the vault is not configured or does not open. The handler adds the vault name and the entry ID to the
    audit line. It never adds the system name.
-5. If no entry of `secrets.get` in the grants gives the vault, the handler refuses with `-32001`. It reads no vault.
+5. If no entry of `secrets.get` in the grants gives the vault, the handler refuses with `-32001`. It reads no secret of the vault.
 6. The handler refuses a vault that the configuration does not name with `-32001`.
 7. The handler checks the vault home and the vault clone with the path guard of peercred-rpc: a folder, not a link,
    not writable by another user, and no writable container mount of it or of a parent. A missing path is no refusal
@@ -560,13 +579,10 @@ Other behaviour of the unit:
 
 ### 9.4 Test phases
 
-`./run.sh test` makes the virtual environment `.venv/`, installs the dependencies and runs all phases except the
-install test and the manual tests.
-
 | Phase | Folder or tool |
 | --- | --- |
 | Static analysis | mypy in strict mode and the lint of `Any` on `src/` and `tests/` |
-| Unit and component tests | `tests/` |
+| Unit tests and integration tests | `tests/` |
 | QAS tests | `tests/qas/test_vault_update.py` |
 | Install test of the package | `.github/workflows/release.yml`, job `install-test` |
 | Manual tests | No folder: a person does them |

@@ -1,40 +1,48 @@
 # System Test Report (STR) — vaultkeeper_daemon
 
+**SDD template version:** 2
+
 ## 1. Test run
 
 | Item | Value |
 | --- | --- |
-| Commit | 48c82ab099bf + changes |
+| Commit | 0192684eec3b |
 | Version of `maya-creds-vaultkeeper-daemon` | 0.0.4 |
-| Date of the test run | 2026-12-24 |
+| Date of the test run | 2026-12-26 |
 
 ## 2. Results
 
-Tests passed: 87
+| Test framework | Tests passed |
+| --- | --- |
+| pytest | 89 |
 
 ### 2.1 Failed tests
 
 None.
 
-### 2.2 Skipped tests
+### 2.2 Expected failures
+
+None.
+
+### 2.3 Skipped tests
 
 | Test | Reason |
 | --- | --- |
-| M-01 | Manual test. It needs the target host with the units and a compose container. |
-| M-02 | Manual test. It needs the credential files of the target host. |
-| M-03 | Manual test. It needs the daemon on the target host. |
-| M-04 | Manual test. It needs the target host and a test vault. |
 | `.github/workflows/release.yml`, job `install-test` | It runs only in the release workflow, for a release tag. |
 
 ## 3. Line coverage
 
 | Scope | Line coverage |
 | --- | --- |
-| Project | 87 % |
-| Server | Not measured: the server is the library peercred-rpc |
-| Credential handler | 100 % |
-| Audit line | 89 % |
-| Vault reader | 94 % |
-| Assembly | 43 % |
-| Admin command | 89 % |
-| Configuration | 98 % |
+| Project | 88 % |
+| `src/` | 88 % |
+| `src/vaultkeeper_daemon/` | 90 % |
+| `src/main.py` | 0 % |
+| `src/vaultkeeper_daemon/__init__.py` | 100 % |
+| `src/vaultkeeper_daemon/admin.py` | 89 % |
+| `src/vaultkeeper_daemon/audit.py` | 95 % |
+| `src/vaultkeeper_daemon/config.py` | 98 % |
+| `src/vaultkeeper_daemon/constants.py` | 100 % |
+| `src/vaultkeeper_daemon/daemon.py` | 53 % |
+| `src/vaultkeeper_daemon/secrets_get.py` | 100 % |
+| `src/vaultkeeper_daemon/vault_reader.py` | 100 % |

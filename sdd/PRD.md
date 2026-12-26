@@ -2,6 +2,18 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
+- **Service container:** a container of a compose project that is a client of the credential store of maya-creds.
+- **Caller:** the process that connects to the socket of the daemon and sends a request.
+- **Deployer:** the person or the agent that writes the configuration and the grants files, runs the install steps and approves the enrolment of the daemon in each vault.
+- **Admin command:** the command `maya-creds-vaultkeeper-daemon` of the package. It applies the configuration to the host and enrols the daemon in each vault.
+- **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
+- **Vault clone:** a git repository of the host that holds one encrypted vault and the encrypted clone key of the daemon.
+- **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
+- **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
+
 ## 1. Goal and context
 
 - **Problem:** Service containers need the secrets of the vaults of maya-creds. A container must hold no secret: no token, no key and no vault file.
