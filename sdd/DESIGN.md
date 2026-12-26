@@ -4,22 +4,11 @@
 
 ## Terms
 
-- **Vault:** an encrypted store of maya-creds. It holds systems with their secrets.
-- **System:** one entry of a vault. It has a name, and it can have a url, authority information and secrets.
-- **Caller:** the process that connects to the socket of the daemon and sends a request.
-- **Grant:** the permission of a caller to get the secrets of a whole vault. An entry of a grants file gives it.
-- **Grants folder:** the folder that holds the grants files of a caller. The default is the compose working folder of the caller container.
 - **Deploy root:** the folder that holds each grants folder.
 - **Vault home:** the folder where the daemon reads a vault clone.
-- **Clone key:** the key of one clone of a vault. It opens the vault after the approval of the enrolment.
 - **Recipient:** the name of the clone key of the daemon. It is the same in each vault.
-- **Key passphrase:** the passphrase that encrypts the clone key of the daemon.
-- **`.cred` file:** the file of the systemd credential that holds the key passphrase, encrypted with the key of the host and the TPM.
-- **Enrolment:** the steps that give the daemon a clone key in a vault: the request that the admin command makes, then the approval in another clone of the vault.
-- **Credential store:** the API of the library maya-creds that reads the systems of the vaults.
 - **Entry ID:** a keyed hash of the name of a system, which the credential store computes with a key of the vault. It does not show the name.
 - **Path guard:** the check of a path by peercred-rpc: its kind, its owner, its write bits and the writable container mounts of it and of its parents.
-- **Audit line:** one line `AUDIT <JSON object>` that the daemon writes for each request.
 
 ## 1. Constraints
 
@@ -37,10 +26,16 @@
 - **DC-07** — The checks of the owner and the write bits do not read POSIX ACLs. Do not set ACLs on the grants folders
   and the grants files.
 
-### 1.2 Constraint map
+### 1.2 PRD map
 
-| Constraint | DESIGN items |
+| Entry | DESIGN items |
 | --- | --- |
+| D-01 | AC-01, 6.1 |
+| D-02 | AC-01 |
+| D-03 | 8.2 |
+| D-04 | AC-02, 8.4 |
+| D-05 | AC-03, 9.2 |
+| D-06 | AC-04 |
 | C-01 | 6.1, 8.3 |
 | C-02 | 8.2 |
 | C-03 | 8.1, 9.2 |
@@ -645,10 +640,10 @@ The target host needs Ubuntu 24.04 or 26.04 with systemd, Docker Engine and a TP
 
 ## 10. Open issues
 
-- **DESIGN-OI-01** — Verify after the installation: the daemon with `ProtectHome=tmpfs` reads the grants files through
-  the bind of the deploy root.
-- **DESIGN-OI-02** — Verify after the installation: the memory of the daemon stays below `DAEMON_MEMORY_MAX` (1 GiB)
-  with `CONNECTIONS_MAX` (64) connections.
+- **DESIGN-OI-01** — [#13](https://github.com/npstash/vaultkeeper_daemon/issues/13): verify after the installation that the
+  daemon with `ProtectHome=tmpfs` reads the grants files through the bind of the deploy root.
+- **DESIGN-OI-02** — [#14](https://github.com/npstash/vaultkeeper_daemon/issues/14): verify after the installation that the
+  memory of the daemon stays below `DAEMON_MEMORY_MAX` (1 GiB) with `CONNECTIONS_MAX` (64) connections.
 
 ## 11. Default values
 
