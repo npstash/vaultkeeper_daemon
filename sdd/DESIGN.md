@@ -29,7 +29,7 @@
 | C-05 | 9.5 |
 | C-06 | 4, 9.2 |
 | DC-01 | 4, 9.2 |
-| DC-02 | 6.1, 8.2, 8.4 |
+| DC-02 | 6.1, 8.2, 8.4, 9.2 |
 | DC-03 | 8.1 |
 | DC-04 | 9.2 |
 | DC-05 | 9.5 |
@@ -63,7 +63,7 @@ sequenceDiagram
     K-->>C: response, or the error -32001 for a refused caller
 ```
 
-The server refuses the caller in these cases:
+The server refuses the caller in these cases, and when it cannot get one of these facts:
 
 - The peer process has the UID 0 or the GID 0.
 - The peer process is not in a Docker container, e.g. a host process.
@@ -80,8 +80,8 @@ The server refuses the caller in these cases:
 - **ADRs:** none
 
 The clone key of the daemon in a vault clone is encrypted with a key passphrase. The key passphrase is on the disk only
-in the `.cred` file of the systemd credential `credstore.<recipient>`, encrypted with the key of the host and the TPM.
-systemd decrypts it only for the service unit, at the start of the unit. The `systemd-creds` provider of maya-creds
+in the `.cred` file of the systemd credential `credstore.<recipient>`. The key of the host and the TPM encrypt this
+file. systemd decrypts it only for the service unit, at the start of the unit. The `systemd-creds` provider of maya-creds
 reads it there. One recipient and one systemd credential serve each vault.
 
 ```mermaid
@@ -242,7 +242,7 @@ flowchart TD
 | Container | Operation | Description |
 | --- | --- | --- |
 | Daemon | `secrets.get` | Give the url, the authority information and each secret of one system of one vault. Parameters: `vault` (a vault name) and `entry` (a system name, up to `ENTRY_LENGTH_MAX` (256) characters). Result: `{"url": <url or null>, "authority_info": [<text>, ...], "secrets": {<key>: <value>}}`. The url is `null` and `authority_info` is empty if the system in the vault has none. A grant entry gives a whole vault. A vault that is not granted, a vault that is not configured and a system that does not exist give `-32001`. A granted vault that does not open gives `-32002`. A missing, unknown or wrong parameter gives `-32602`. See KF-01. |
-| Admin command | `configure` | Check the configuration and the vault clones, write the host files, enrol the daemon in each vault clone without a key of the recipient, then enable and restart the units. See KF-02. |
+| Admin command | `configure` | Check the configuration and the vault clones. Write the host files. Enrol the daemon in each vault clone without a key of the recipient. Enable and restart the units. See KF-02. |
 | Admin command | `add-vault NAME CLONE_PATH` | Add a vault with its clone to the configuration, then do `configure`. |
 | Admin command | `remove-vault NAME` | Remove a vault from the configuration, then do `configure`. |
 | Admin command | `status` | Give each vault with the state of its enrolment, and the state of the two units. |
@@ -251,8 +251,9 @@ flowchart TD
 - The other errors of the protocol, the framing and the identification of the caller come from peercred-rpc.
 - Each refusal gives the same error without detail.
 - A container with a writable mount of the vault home or of the vault clone, or of a parent of them, gives `-32001`.
-- peercred-rpc refuses a grants file that another user can write, a link, and a folder with a writable container
-  mount. Then each request of the caller of that grants folder gets `-32001`.
+- peercred-rpc refuses a grants folder and a grants file in these cases: it is a link, a user other than its owner can
+  write it, or a container has a writable mount of it or of a parent of it. Then each request of the caller of that
+  grants folder gets `-32001`.
 - A client gives the socket path to the credential store of maya-creds, e.g. in `CREDS_TRANSPORT_SOCKET`.
 - A client needs maya-creds 0.0.6 or later. An earlier client refuses the result as a damaged response.
 - Mount the socket folder read-only into the client container. Run the container as a user other than root, with a
